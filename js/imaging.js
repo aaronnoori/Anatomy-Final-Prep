@@ -84,7 +84,7 @@
 
   const FILMS = {
     cxr: {
-      title: "Chest X-ray (PA)", vb: "0 0 400 460",
+      title: "Chest X-ray (posteroanterior, PA)", vb: "0 0 400 460",
       note: "Heart and mediastinum are radio-opaque (white); air-filled lungs are radiolucent (black). Air in the trachea makes a dark midline column.",
       draw: `<rect width="400" height="460" fill="#050505"/>
         <path d="M10,460 L18,120 Q30,50 120,40 L280,40 Q370,50 382,120 L390,460Z" fill="url(#softG)" filter="url(#b3)"/>
@@ -106,16 +106,16 @@
       hot: [
         ["trachea", "Trachea (air column)", "M190,22 L210,22 L210,164 L190,164Z", 214, 70, "Dark because it's full of AIR. Cartilage rings and smooth muscle don't show on X-ray; air does. Divides at the carina (sternal angle, T4–T5)."],
         ["carina", "Carina", "M188,158 L212,158 L222,192 L178,192Z", 232, 172, "Bifurcation into right and left main bronchi at the sternal angle (T4–T5). The aortic arch and pulmonary trunk sit beside it. The right main bronchus is shorter, wider and more vertical."],
-        ["rlung", "Right lung field", "M128,70 Q88,98 66,190 Q58,270 70,350 Q110,320 150,318 L170,250 Q168,180 178,124 Q168,82 128,70Z", 98, 200, "Radiolucent (black). Patient's right = viewer's left. 3 lobes, 2 fissures. Medial relations: heart, SVC, IVC."],
+        ["rlung", "Right lung field", "M128,70 Q88,98 66,190 Q58,270 70,350 Q110,320 150,318 L170,250 Q168,180 178,124 Q168,82 128,70Z", 98, 200, "Radiolucent (black). Patient's right = viewer's left. 3 lobes, 2 fissures. Medial relations: heart, superior vena cava (SVC), inferior vena cava (IVC)."],
         ["llung", "Left lung field", "M272,70 Q312,98 334,190 Q342,280 332,368 Q300,340 300,300 L266,232 Q230,188 228,124 Q236,82 272,70Z", 306, 200, "Radiolucent (black). 2 lobes, 1 oblique fissure, cardiac notch, lingula. Medial relations: heart, aorta, esophagus."],
         ["aknob", "Aortic arch (aortic knob)", "M222,132 Q246,128 252,152 Q250,172 230,176 L224,168Z", 268, 140, "Arch of the aorta: left of the trachea, beside the carina. With the left main bronchus it causes the middle esophageal constriction."],
-        ["rborder", "Right heart border → right atrium", "M164,236 Q152,272 160,318 L176,322 Q166,282 180,240Z", 104, 286, "The right border of the cardiac shadow is formed by the RIGHT ATRIUM. (An IV drug from any arm vein reaches this chamber first.)"],
+        ["rborder", "Right heart border → right atrium", "M164,236 Q152,272 160,318 L176,322 Q166,282 180,240Z", 104, 286, "The right border of the cardiac shadow is formed by the RIGHT ATRIUM. (An intravenous (IV) drug from any arm vein reaches this chamber first.)"],
         ["lborder", "Left heart border → left ventricle", "M248,222 Q288,252 296,300 L280,304 Q274,262 238,234Z", 312, 258, "The left border is formed by the LEFT VENTRICLE (thickest wall)."],
         ["apex", "Cardiac apex", "M280,336 m-16,0 a16,12 0 1,0 32,0 a16,12 0 1,0 -32,0", 300, 326, "The apex is formed by the left ventricle and sits on the diaphragm."],
         ["rdome", "Right dome of diaphragm", "M60,370 Q110,304 182,314 L182,330 Q110,322 70,382Z", 92, 344, "Right dome usually sits a little higher: the liver lies beneath it. The heart sits on the diaphragm (inferior relation)."],
         ["ldome", "Left dome of diaphragm", "M336,384 Q300,326 232,344 L232,358 Q300,342 330,396Z", 316, 358, "Stomach fundus (gas bubble) and spleen lie under the left dome."],
         ["gas", "Gastric bubble (fundus)", "M292,384 m-30,0 a30,15 0 1,0 60,0 a30,15 0 1,0 -60,0", 292, 414, "Gas in the stomach FUNDUS, under the left dome: dark on X-ray."],
-        ["cpr", "Right costophrenic angle", "M58,350 L78,350 L70,384 L56,384Z", 40, 400, "Costodiaphragmatic recess: the pleura goes ~2 ribs lower than the lung (MAL lung rib 8 vs pleura rib 10). A needle in the 9th ICS MAL enters this recess."],
+        ["cpr", "Right costophrenic angle", "M58,350 L78,350 L70,384 L56,384Z", 40, 400, "Costodiaphragmatic recess: the pleura goes ~2 ribs lower than the lung (mid-axillary line, MAL lung rib 8 vs pleura rib 10). A needle in the 9th intercostal space (ICS) MAL enters this recess."],
         ["clav", "Clavicle", "M90,54 Q150,50 194,72 L188,86 Q150,66 92,70Z", 120, 50, "Clavicles frame the lung apices. Ribs and clavicles are bone (white)."]
       ]
     },
@@ -136,16 +136,16 @@
         <path d="M40,372 Q120,340 220,372 Q290,352 330,380" stroke="#9a9a9a" stroke-width="6" fill="none" filter="url(#b3)"/>
         <text x="14" y="26" style="font-size:16px;font-weight:800">R</text>`,
       hot: [
-        ["eso", "Esophagus (barium-filled)", "M168,12 L192,12 L194,120 L168,120Z", 120, 80, "Muscular tube from the pharynx (≈C6) to the stomach, ~25 cm. NG tube must pass > 25 cm."],
+        ["eso", "Esophagus (barium-filled)", "M168,12 L192,12 L194,120 L168,120Z", 120, 80, "Muscular tube from the pharynx (≈C6) to the stomach, ~25 cm. Nasogastric (NG) tube must pass > 25 cm."],
         ["arch", "Indentation: arch of the aorta", "M186,134 L206,134 L206,166 L186,166Z", 238, 150, "Upper part of the MIDDLE constriction: the aortic arch presses on the left side."],
         ["bronch", "Indentation: left main bronchus", "M186,184 L206,184 L206,220 L186,220Z", 238, 204, "The left main bronchus completes the middle constriction."],
         ["heart", "Indentation: heart (in front)", "M164,244 L200,244 L202,304 L166,304Z", 100, 274, "The HEART lies ANTERIOR to the esophagus. An enlarged heart compresses it → difficulty swallowing (dysphagia)."],
-        ["gej", "Gastroesophageal junction (end constriction)", "M184,350 L214,350 L232,398 L212,406Z", 110, 372, "Third constriction at the diaphragm. In GERD, the distal esophagus here is most at risk."],
+        ["gej", "Gastroesophageal junction (end constriction)", "M184,350 L214,350 L232,398 L212,406Z", 110, 372, "Third constriction at the diaphragm. In gastroesophageal reflux disease (GERD), the distal esophagus here is most at risk."],
         ["fundus", "Stomach fundus (gas)", "M272,392 m-22,0 a22,12 0 1,0 44,0 a22,12 0 1,0 -44,0", 300, 380, "Gas rises into the fundus: a dark bubble on the film."]
       ]
     },
     gi: {
-      title: "Double-contrast GI (barium + air)", vb: "0 0 400 460",
+      title: "Double-contrast gastrointestinal (GI; barium + air)", vb: "0 0 400 460",
       note: "The colon is recognised by HAUSTRA (sacculations from teniae coli). The small intestine has no haustra; the jejunum looks feathery from its plicae circulares.",
       draw: () => `<rect width="400" height="460" fill="#1c1c1c"/>
         <path d="M14,0 L386,0 Q398,200 384,460 L16,460 Q2,200 14,0Z" fill="url(#abdG)" filter="url(#b6)"/>
@@ -178,15 +178,15 @@
         ["jej", "Jejunum (feathery folds)", "M214,196 L310,220 L312,316 L236,316Z", 312, 330, "About 40% of the small intestine; plicae circulares give a feathery look. No haustra."],
         ["ileum", "Ileum", "M116,286 L206,286 L178,396 L116,392Z", 168, 410, "About 60% of the small intestine, in the upper pelvis; Peyer's patches. No haustra."],
         ["cecum", "Cecum", "M98,402 m-26,0 a26,22 0 1,0 52,0 a26,22 0 1,0 -52,0", 66, 444, "Blind pouch in the right lower quadrant; the appendix attaches here."],
-        ["asc", "Ascending (right) colon", "M68,180 L104,180 L110,380 L74,380Z", 40, 290, "Right colon — note the haustra. Supplied by the SMA."],
+        ["asc", "Ascending (right) colon", "M68,180 L104,180 L110,380 L74,380Z", 40, 290, "Right colon — note the haustra. Supplied by the superior mesenteric artery (SMA)."],
         ["trans", "Transverse colon", "M118,136 L284,140 L284,180 L118,172Z", 168, 190, "Crosses the abdomen below the stomach (part of the stomach bed)."],
-        ["desc", "Descending (left) colon", "M320,130 L356,130 L352,300 L318,300Z", 362, 250, "Left colon with haustra. Distal colon is supplied by the IMA."],
+        ["desc", "Descending (left) colon", "M320,130 L356,130 L352,300 L318,300Z", 362, 250, "Left colon with haustra. Distal colon is supplied by the inferior mesenteric artery (IMA)."],
         ["sig", "Sigmoid colon", "M240,330 L330,330 L322,380 L236,376Z", 300, 398, "S-shaped segment leading to the rectum."],
         ["rect", "Rectum", "M190,372 L218,372 L218,428 L190,428Z", 232, 440, "From the sigmoid colon to the anal canal; lies POSTERIOR to the urinary bladder."]
       ]
     },
     ct: {
-      title: "Abdominal CT (transverse, kidney level)", vb: "0 0 400 320",
+      title: "Abdominal computed tomography (CT; transverse, kidney level)", vb: "0 0 400 320",
       note: "Viewed from the feet: anterior at the top, patient's RIGHT on the viewer's LEFT. The liver lies in front of the right kidney but not the left.",
       draw: `<rect width="400" height="320" fill="#000"/>
         <ellipse cx="200" cy="168" rx="186" ry="138" fill="#9a9a9a" filter="url(#b1)"/>
@@ -224,21 +224,21 @@
         <ellipse cx="200" cy="168" rx="186" ry="138" fill="#fff" opacity=".14" filter="url(#tex)"/>
         <text x="194" y="18" style="font-size:13px;font-weight:800">A</text><text x="8" y="172" style="font-size:13px;font-weight:800">R</text><text x="384" y="172" style="font-size:13px;font-weight:800">L</text>`,
       hot: [
-        ["liver", "Liver", "M44,150 Q60,60 170,52 Q186,60 190,90 Q170,150 176,206 Q150,240 110,250 Q60,240 44,150Z", 84, 110, "Largest organ, right upper quadrant (viewer's left on CT). It covers the front of the RIGHT kidney, not the left."],
-        ["gb", "Gallbladder", "M128,138 m-16,0 a16,22 0 1,0 32,0 a16,22 0 1,0 -32,0", 128, 176, "Low-density (fluid) sac on the liver's inferior surface; fundus at the 9th right costal cartilage, MCL."],
+        ["liver", "Liver", "M44,150 Q60,60 170,52 Q186,60 190,90 Q170,150 176,206 Q150,240 110,250 Q60,240 44,150Z", 84, 110, "Largest organ, right upper quadrant (viewer's left on computed tomography (CT)). It covers the front of the RIGHT kidney, not the left."],
+        ["gb", "Gallbladder", "M128,138 m-16,0 a16,22 0 1,0 32,0 a16,22 0 1,0 -32,0", 128, 176, "Low-density (fluid) sac on the liver's inferior surface; fundus at the 9th right costal cartilage, midclavicular line (MCL)."],
         ["stomach", "Stomach (air + fluid)", "M210,64 Q290,52 318,102 Q322,140 290,150 Q246,156 222,134 Q204,104 210,64Z", 270, 44, "Left upper quadrant, anterior. Air (black) floats anteriorly when supine."],
         ["spleen", "Spleen", "M306,150 Q352,158 352,206 Q340,238 310,226 Q296,196 306,150Z", 352, 140, "Left upper quadrant, posterolateral; part of the stomach bed and anterior to the left kidney."],
         ["panc", "Pancreas", "M168,168 Q210,150 260,158 Q300,162 302,176 Q270,186 230,178 Q196,182 170,186Z", 236, 148, "Lies across the posterior abdominal wall BEHIND the stomach, in front of the aorta and left kidney."],
         ["rk", "Right kidney", "M116,206 Q150,196 158,222 Q160,252 136,262 Q106,262 104,236 Q104,214 116,206Z", 96, 280, "Kidneys flank the spine (T12–L3). The right kidney is lower and has the liver in front of it."],
         ["lk", "Left kidney", "M284,204 Q252,196 244,222 Q242,252 266,262 Q296,262 298,236 Q298,214 284,204Z", 306, 280, "Anterior relations: stomach, pancreas, spleen, intestines. Posterior: ribs 11/12."],
-        ["aorta", "Abdominal aorta", "M216,196 m-12,0 a12,12 0 1,0 24,0 a12,12 0 1,0 -24,0", 246, 186, "Just left of midline, in front of the vertebral body. Gives the celiac trunk, SMA, IMA and renal arteries."],
+        ["aorta", "Abdominal aorta", "M216,196 m-12,0 a12,12 0 1,0 24,0 a12,12 0 1,0 -24,0", 246, 186, "Just left of midline, in front of the vertebral body. Gives the celiac trunk, superior mesenteric artery (SMA), inferior mesenteric artery (IMA) and renal arteries."],
         ["ivc", "Inferior vena cava", "M180,194 m-14,0 a14,10 0 1,0 28,0 a14,10 0 1,0 -28,0", 148, 196, "Right of the aorta. Receives the renal veins."],
         ["vert", "Vertebral body (lumbar)", "M200,236 m-27,0 a27,27 0 1,0 54,0 a27,27 0 1,0 -54,0", 200, 214, "Bone = white. The kidneys flank it on each side."],
         ["canal", "Vertebral canal", "M200,270 m-10,0 a10,10 0 1,0 20,0 a10,10 0 1,0 -20,0", 236, 274, "Contains the spinal cord down to L1–L2 (conus medullaris), then the cauda equina."]
       ]
     },
     ivu: {
-      title: "Contrast urogram (IVU)", vb: "0 0 360 460",
+      title: "Contrast urogram (intravenous urogram, IVU)", vb: "0 0 360 460",
       note: "Excreted contrast outlines calyces, pelves, ureters and bladder. The right kidney is lower. Ureters run down on the lumbar transverse processes.",
       draw: `<rect width="360" height="460" fill="#5e5e5e"/>
         ${[0, 1, 2, 3, 4, 5, 6].map((i) => `<rect x="164" y="${36 + i * 46}" width="32" height="36" rx="5" fill="#8f8f8f" filter="url(#b1)"/><path d="M164,${54 + i * 46} L132,${52 + i * 46} M196,${54 + i * 46} L228,${52 + i * 46}" stroke="#808080" stroke-width="7" filter="url(#b1)"/>`).join("")}
@@ -268,7 +268,7 @@
         ["rup", "Right kidney: superior pole", "M80,92 L140,92 L140,120 L80,120Z", 46, 84, "Poles: superior and inferior. The RIGHT kidney sits lower because of the liver."],
         ["rlow", "Right kidney: inferior pole", "M74,186 L132,186 L132,216 L74,216Z", 52, 232, "Inferior pole. Kidneys extend T12–L3."],
         ["rlat", "Right kidney: lateral border", "M64,120 L88,120 L88,186 L64,186Z", 34, 150, "Lateral (convex) border; the medial border holds the hilum."],
-        ["hilum", "Hilum (medial border)", "M134,140 L156,140 L156,176 L134,176Z", 160, 138, "On the medial border: renal pelvis exits, renal vessels enter (artery from the aorta; vein → IVC)."],
+        ["hilum", "Hilum (medial border)", "M134,140 L156,140 L156,176 L134,176Z", 160, 138, "On the medial border: renal pelvis exits, renal vessels enter (artery from the aorta; vein → inferior vena cava (IVC))."],
         ["minor", "Minor calyx", "M90,160 L112,160 L112,184 L90,184Z", 74, 200, "Receives urine from a renal papilla: papilla → minor calyx → major calyx → renal pelvis → ureter."],
         ["major", "Major calyx", "M108,116 L130,116 L130,140 L108,140Z", 94, 110, "Formed by several minor calyces; drains to the renal pelvis."],
         ["pelvis", "Renal pelvis", "M206,122 L230,122 L230,158 L206,158Z", 242, 166, "Funnel at the hilum that continues as the ureter."],
@@ -280,8 +280,8 @@
       ]
     },
     mri: {
-      title: "Brain MRI (midsagittal, T1)", vb: "0 0 400 400",
-      note: "Anterior (face) on the viewer's left. White matter (corpus callosum) is bright on T1; CSF (ventricles) is dark.",
+      title: "Brain magnetic resonance imaging (MRI; midsagittal, T1)", vb: "0 0 400 400",
+      note: "Anterior (face) on the viewer's left. White matter (corpus callosum) is bright on T1; cerebrospinal fluid (CSF; ventricles) is dark.",
       draw: `<rect width="400" height="400" fill="#000"/>
         <path d="M60,250 Q40,120 150,52 Q260,10 336,96 Q380,170 350,260 Q330,300 300,320 L250,330 L240,400 L200,400 L196,330 Q150,320 120,300 Q74,290 60,250Z" fill="#b0b0b0" filter="url(#b1)"/>
         <path d="M64,250 Q46,124 152,57 Q259,17 332,99 Q374,170 346,258 Q326,296 298,316 L248,326 L238,400 L202,400 L198,326 Q150,316 122,297 Q77,288 64,250Z" fill="#141414"/>
@@ -338,7 +338,7 @@
       ]
     }
   };
-  const ORDER = [["cxr", "Chest X-ray"], ["swallow", "Barium swallow"], ["gi", "GI double contrast"], ["ct", "Abdominal CT"], ["ivu", "Urogram"], ["mri", "Brain MRI"]];
+  const ORDER = [["cxr", "Chest X-ray"], ["swallow", "Barium swallow"], ["gi", "Gastrointestinal (GI) double contrast"], ["ct", "Abdominal computed tomography (CT)"], ["ivu", "Urogram"], ["mri", "Brain magnetic resonance imaging (MRI)"]];
   const st = { key: "cxr", mode: "explore", sel: null, labels: false, target: null, queue: [], stats: load() };
   function load() { try { return JSON.parse(localStorage.getItem("mbs5130.imaging")) || {}; } catch (e) { return {}; } }
   function save() { try { localStorage.setItem("mbs5130.imaging", JSON.stringify(st.stats)); } catch (e) {} }

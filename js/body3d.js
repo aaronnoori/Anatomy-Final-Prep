@@ -58,6 +58,14 @@
     if (m.map) m.emissiveMap = m.map;
     return M.Silhouette ? M.Silhouette.addRim(m, def.glass ? 0.6 : 0.3) : m;
   }
+  const numCache = {};
+  function numMat(txt) {
+    if (numCache[txt]) return numCache[txt];
+    const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d");
+    x.fillStyle = "rgba(15,23,42,0.82)"; x.beginPath(); x.arc(32, 32, 28, 0, Math.PI * 2); x.fill(); x.strokeStyle = "#cbd5e1"; x.lineWidth = 3; x.stroke();
+    x.fillStyle = "#f8fafc"; x.font = "bold 34px Inter, system-ui, sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(txt, 32, 34);
+    const t = new THREE.CanvasTexture(c); return (numCache[txt] = new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false }));
+  }
   function buildStruct(id, mode) {
     const def = S[id];
     const g = new THREE.Group();
@@ -72,6 +80,14 @@
       else if (pt.c) { add(new THREE.ConeGeometry(pt.c.rad, pt.c.h, 14), pt.c.p, pt.c.r); }
       else if (pt.d) { add(diaphragmGeo()); }
       else if (pt.g && M.OrganGeo && M.OrganGeo[pt.g]) { const L = M.OrganGeo._util.LOD; L.k = mode === "body" ? 0.55 : 1; add(M.OrganGeo[pt.g](pt.side, pt)); L.k = 1; }
+      else if (pt.band) { // a translucent ribbon between two curves (e.g. the costodiaphragmatic recess between lung and pleura edges)
+        const ca = new THREE.CatmullRomCurve3(pt.band.a.map(v3)).getSpacedPoints(40), cb = new THREE.CatmullRomCurve3(pt.band.b.map(v3)).getSpacedPoints(40), pos = [], idx = [];
+        ca.forEach((p, i) => { pos.push(p.x, p.y, p.z, cb[i].x, cb[i].y, cb[i].z); if (i) { const k = i * 2; idx.push(k - 2, k - 1, k, k - 1, k + 1, k); } });
+        const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals(); add(geo);
+      }
+      else if (pt.num) { // small rib-number tags (sprites; not pickable)
+        pt.num.items.forEach(([txt, p]) => { const sp = new THREE.Sprite(numMat(txt)); sp.position.copy(v3(p)); const k = mode === "body" ? 0.17 : 0.12; sp.scale.set(k, k, 1); sp.renderOrder = 5; sp.userData.num = true; sp.raycast = () => {}; g.add(sp); });
+      }
       else if (pt.sph) { pt.sph.pts.forEach((p) => add(new THREE.SphereGeometry(pt.sph.rad, 12, 10), p)); }
       else if (pt.t) {
         const curve = new THREE.CatmullRomCurve3(pt.t.pts.map(v3));
@@ -274,8 +290,15 @@
     st.built = true;
     requestAnimationFrame(loop);
   }
+  // body "Ribs & lines" overlay: numbered ribs, guide lines, 2-rib rule edges, surface landmarks
+  function setRibs(on) {
+    st.ribs = on; try { localStorage.setItem("mbs5130.ribs", on ? "1" : "0"); } catch (e) {}
+    const b = $("ribs-tg"); if (b) { b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); } const k = $("ribs-key"); if (k) k.hidden = !on;
+    const rb = bodyGroups.ribs; if (rb) { rb.userData.mat.opacity = on ? 0.6 : rb.userData.baseOpacity; }
+    applySex();
+  }
   function applySex() {
-    Object.entries(bodyGroups).forEach(([id, g]) => { const s = S[id].sex; g.visible = !s || s === st.sex; });
+    Object.entries(bodyGroups).forEach(([id, g]) => { const s = S[id].sex; g.visible = (!s || s === st.sex) && (S[id].body !== "ribs" || !!st.ribs); });
     body && (body.dirty = true);
   }
 
@@ -712,9 +735,11 @@
     if (st.built) { body.resize(); zoom.resize(); return; }
     if (!window.THREE) { $("v-body").innerHTML = `<p class="muted pad">3D engine (Three.js) could not load. Check your connection and reload.</p>`; return; }
     buildBody(); renderChips(); renderCard(); renderScore();
+    let rOn = false; try { rOn = localStorage.getItem("mbs5130.ribs") === "1"; } catch (e) {} setRibs(rOn);
     const tab = $("tab-body");
     tab.addEventListener("click", (e) => {
       const b = e.target.closest("button"); if (!b) return;
+      if (b.id === "ribs-tg") { setRibs(!st.ribs); return; }
       if (b.dataset.org) { selectOrgan(b.dataset.org); snapToZoom(); }
       else if (b.dataset.snap) { const v = { ant: [0, 0.05], post: [Math.PI, 0.05], ll: [Math.PI / 2, 0.05], rl: [-Math.PI / 2, 0.05], sup: [0, 1.35], reset: [0, 0.05] }[b.dataset.snap]; body.snap(v[0], v[1], b.dataset.snap === "reset" ? 27 : null); }
       else if (b.dataset.zsnap) { if (st.viewSid) homeView(false); const v = { ant: [0, 0.1], post: [Math.PI, 0.1], ll: [Math.PI / 2, 0.1], rl: [-Math.PI / 2, 0.1], sup: [0.01, 1.35] }[b.dataset.zsnap]; zoom.snap(v[0], v[1]); }
@@ -833,5 +858,5 @@
     };
     setTimeout(go, 40);
   }
-  M.Body3D = { open: open3D, mini: showMini, miniShow, init, retheme, select: (k) => st.built && selectOrgan(k), dbg: () => ({ body, zoom }), dbgAnchors: () => { const rc = new THREE.Raycaster(); return Object.entries(zoomGroups).map(([id, g]) => { if (!g.userData.anchor) return [id, "none"]; const v = g.userData.anchor.clone().project(zoom.camera); rc.setFromCamera(new THREE.Vector2(v.x, v.y), zoom.camera); const h = rc.intersectObjects(zoom.pick, true).find((x) => x.object.visible && !clippedAway(x) && (x.object.userData.sid === id ? x.object.material.opacity > 0.12 : x.object.material.opacity > 0.55)); return [id, h ? h.object.userData.sid : "nothing", g.userData.hidden ? "behind" : ""]; }); } };
+  M.Body3D = { ribs: (on) => st.built && setRibs(on), open: open3D, mini: showMini, miniShow, init, retheme, select: (k) => st.built && selectOrgan(k), dbg: () => ({ body, zoom }), dbgAnchors: () => { const rc = new THREE.Raycaster(); return Object.entries(zoomGroups).map(([id, g]) => { if (!g.userData.anchor) return [id, "none"]; const v = g.userData.anchor.clone().project(zoom.camera); rc.setFromCamera(new THREE.Vector2(v.x, v.y), zoom.camera); const h = rc.intersectObjects(zoom.pick, true).find((x) => x.object.visible && !clippedAway(x) && (x.object.userData.sid === id ? x.object.material.opacity > 0.12 : x.object.material.opacity > 0.55)); return [id, h ? h.object.userData.sid : "nothing", g.userData.hidden ? "behind" : ""]; }); } };
 })();

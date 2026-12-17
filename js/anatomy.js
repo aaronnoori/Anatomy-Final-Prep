@@ -82,7 +82,7 @@
     coronary:   { name: "Coronary arteries & cardiac veins", color: "#fda4af", vc: true, vcAbs: true, parts: [{ g: "coronary" }], org: "heart" },
     pulmveins:  { name: "Pulmonary veins (4) → left atrium", color: "#f87171", parts: [{ g: "pulmveins" }], org: "heart", body: false },
     // cutaway interior (ZOOM — Heart only; shown when "Cutaway" is on)
-    hi_wall:    { name: "Myocardium: thick LV wall · thin RV wall", color: "#8c1d29", cut: true, body: false, parts: [{ g: "hiWall" }] },
+    hi_wall:    { name: "Myocardium: thick left ventricle (LV) wall · thin right ventricle (RV) wall", color: "#8c1d29", cut: true, body: false, parts: [{ g: "hiWall" }] },
     hi_ra:      { name: "Right atrium", color: "#4c0b1e", cut: true, back: true, body: false, parts: [{ g: "hiChamber", side: "ra" }] },
     hi_rv:      { name: "Right ventricle", color: "#8f1d33", cut: true, back: true, body: false, parts: [{ g: "hiChamber", side: "rv" }] },
     hi_la:      { name: "Left atrium", color: "#8f1d33", cut: true, back: true, body: false, parts: [{ g: "hiChamber", side: "la" }] },
@@ -97,7 +97,7 @@
     svc:        { name: "Superior vena cava", color: "#3b82f6", parts: [{ g: "svc" }], org: "heart" },
     ivc:        { name: "Inferior vena cava", color: "#2563eb", parts: [{ g: "ivc" }], org: "heart" },
     pulmtrunk:  { name: "Pulmonary trunk & arteries", color: "#60a5fa", org: "heart", parts: [{ g: "pulmtrunk" }] },
-    trunks:     { name: "Celiac · SMA · IMA (aortic trunks)", color: "#f43f5e", body: false, parts: [{ t: { pts: [[0.1, 10.45, -0.1], [0.12, 10.48, 0.12]], rad: 0.045 } }, { t: { pts: [[0.1, 10.2, -0.08], [0.1, 10.05, 0.15]], rad: 0.045 } }, { t: { pts: [[0.1, 9.6, -0.06], [0.2, 9.5, 0.1]], rad: 0.035 } }] },
+    trunks:     { name: "Aortic trunks: celiac · superior mesenteric artery (SMA) · inferior mesenteric artery (IMA)", color: "#f43f5e", body: false, parts: [{ t: { pts: [[0.1, 10.45, -0.1], [0.12, 10.48, 0.12]], rad: 0.045 } }, { t: { pts: [[0.1, 10.2, -0.08], [0.1, 10.05, 0.15]], rad: 0.045 } }, { t: { pts: [[0.1, 9.6, -0.06], [0.2, 9.5, 0.1]], rad: 0.035 } }] },
     diaphragm:  { name: "Diaphragm", color: "#f59e0b", parts: [{ d: {} }], org: "diaphragm", glass: 0.45 },
     liver:      { name: "Liver", color: "#6f2216", vc: true, parts: [{ g: "liverWithFalciform" }], org: "liver" },
     gallbladder:{ name: "Gallbladder", color: "#84cc16", parts: [{ g: "gallbladder" }, { t: { pts: [[-0.26, 10.42, 0.32], [-0.2, 10.32, 0.3], [-0.12, 10.12, 0.32]], rad: 0.022 } }], org: "gallbladder" },
@@ -134,6 +134,61 @@
     if (n >= 11) S.ribs.parts.push({ t: { pts: l, rad: 0.035 } }, { t: { pts: r, rad: 0.035 } });
   }
 
+  /* ---------- landmarks: vertebral levels (spine ZOOM) and rib relations (2-rib rule, surface markers) ---------- */
+  const CANAL = [[15.2, -0.3], [14.5, -0.38], [13.6, -0.62], [12.2, -0.9], [11.0, -0.9], [10.27, -0.72], [9.3, -0.72], [8.3, -0.7]];
+  const canalZ = (y) => { for (let i = 0; i < CANAL.length - 1; i++) { const [y0, z0] = CANAL[i], [y1, z1] = CANAL[i + 1]; if (y <= y0 && y >= y1) return z0 + (z1 - z0) * (y0 - y) / (y0 - y1); } return -0.7; };
+  const mid = (a, b) => (VL[a] + VL[b]) / 2;
+  // a level tag: a short tick from the side of the vertebral body out to a bead (patient's left, so it reads from the back and the side)
+  const tag = (y, len) => { const z0 = canalZ(y), L = len || 0.62, ex = [L * 0.8, y, z0 - L * 0.55]; return [{ t: { pts: [[0.16, y, z0 + 0.12], [L * 0.45, y, z0 - L * 0.2], ex], rad: 0.016 } }, { e: { p: [ex[0] + 0.04, y, ex[2] - 0.03], s: [0.075, 0.075, 0.075] } }]; };
+  const LM = "#fbbf24";
+  Object.assign(S, {
+    lm_fm:    { name: "Foramen magnum: medulla oblongata becomes the spinal cord", short: "Foramen magnum", color: LM, body: false, lm: true, parts: tag(15.12, 0.5) },
+    lm_t4:    { name: "T4–T5: carina (tracheal split), at the sternal angle", short: "T4–T5 · carina", color: LM, body: false, lm: true, parts: tag(mid("T4", "T5")) },
+    lm_t10:   { name: "T10: lower edge of the LUNG posteriorly", short: "T10 · lung edge", color: "#38bdf8", body: false, lm: true, parts: tag(VL.T10) },
+    lm_t12:   { name: "T12: lower edge of the PLEURA posteriorly · kidneys span T12–L3", short: "T12 · pleura edge", color: "#f472b6", body: false, lm: true, parts: tag(VL.T12) },
+    lm_conus: { name: "L1–L2: conus medullaris, where the spinal cord ends", short: "L1–L2 · conus", color: LM, body: false, lm: true, parts: tag(mid("L1", "L2")) },
+    lm_lp:    { name: "L3–L4: lumbar puncture site, below the end of the cord", short: "L3–L4 · puncture", color: "#34d399", body: false, lm: true,
+      parts: [...tag(mid("L3", "L4")), { c: { p: [0, mid("L3", "L4"), canalZ(mid("L3", "L4")) - 0.55], rad: 0.022, h: 0.9, r: [Math.PI / 2, 0, 0] } }, { e: { p: [0, mid("L3", "L4"), canalZ(mid("L3", "L4")) - 1.02], s: [0.06, 0.06, 0.04] } }] },
+    lm_crest: { name: "L4: line across the tops of the iliac crests", short: "L4 · iliac crest line", color: "#e2e8f0", body: false, lm: true,
+      parts: [{ sph: { pts: Array.from({ length: 19 }, (_, i) => { const u = -1 + i / 9, x = u * 1.22; return [x, VL.L4, -0.95 * (1 - u * u) - 0.05 * u * u]; }), rad: 0.022 } }] }
+  });
+  // rib geometry probes: where rib n meets the midclavicular line (|x| = MCLX, front) and the mid-axillary line (z = 0, side)
+  const MCLX = 0.66;
+  function ribProbe(n, where, side) { // side +1 = patient's left, -1 = right
+    const arr = ribPts(n)[side > 0 ? 0 : 1];
+    for (let k = 0; k < arr.length - 1; k++) {
+      const a = arr[k], b = arr[k + 1];
+      const fa = where === "mal" ? a[2] : Math.abs(a[0]) - MCLX, fb = where === "mal" ? b[2] : Math.abs(b[0]) - MCLX;
+      if (where === "mcl" && a[2] < 0) continue;
+      if ((fa <= 0 && fb >= 0) || (fa >= 0 && fb <= 0)) { const t = fa === fb ? 0 : fa / (fa - fb); return a.map((v, i) => v + (b[i] - v) * t); }
+    }
+    const e = arr[arr.length - 1]; return e.slice();
+  }
+  const out = (p, k) => [p[0] * k, p[1], p[2] * k]; // nudge a rib point just outside the chest wall
+  function edgeLine(side, mclRib, malRib, postLevel) {
+    const a = out(ribProbe(mclRib, "mcl", side), 1.04), b = out(ribProbe(malRib, "mal", side), 1.04);
+    const pz = canalZ(VL[postLevel]) - 0.08, py = VL[postLevel];
+    const c = [side * 0.95, (b[1] + py) / 2 - 0.05, pz + 0.25], d = [side * 0.42, py, pz];
+    const s0 = out(ribProbe(mclRib, "mcl", side), 1.04); s0[0] = side * 0.3; s0[1] += 0.12; s0[2] += 0.03;
+    return [s0, a, b, c, d];
+  }
+  const LUNG = [1, -1].map((sd) => edgeLine(sd, 6, 8, "T10")), PLEU = [1, -1].map((sd) => edgeLine(sd, 8, 10, "T12"));
+  // vertical guide lines on the chest wall
+  const guide = (fn) => [1, -1].map((sd) => { const pts = []; for (let y = 13.55; y >= 10.0; y -= 0.25) pts.push(fn(sd, y)); return { sph: { pts, rad: 0.016 } }; });
+  const ell = (x, y) => { const r = torsoR(y) * 0.94 * 1.05; const c = Math.min(0.999, Math.abs(x) / r); return Math.sqrt(1 - c * c) * r * 0.68; };
+  const numsAt = (where) => [1, -1].map((sd) => ({ num: { items: Array.from({ length: where === "mal" ? 12 : 10 }, (_, i) => { const p = out(ribProbe(i + 1, where, sd), where === "mal" ? 1.13 : 1.1); return [String(i + 1), p]; }) } }));
+  const mitral = (() => { const a = ribProbe(5, "mcl", 1), b = ribProbe(6, "mcl", 1); return out([MCLX, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], 1.06); })();
+  const gbMark = [-MCLX, 10.12, ell(MCLX, 10.12) + 0.02];
+  Object.assign(S, {
+    rr_lung:   { name: "Lung edge: rib 6 midclavicular · rib 8 mid-axillary · T10 posterior", short: "Lung edge 6 · 8 · T10", color: "#38bdf8", body: "ribs", lm: true, parts: LUNG.map((pts) => ({ t: { pts, rad: 0.026 } })) },
+    rr_pleura: { name: "Pleura edge: rib 8 midclavicular · rib 10 mid-axillary · T12 posterior", short: "Pleura edge 8 · 10 · T12", color: "#f472b6", body: "ribs", lm: true, parts: PLEU.map((pts) => ({ t: { pts, rad: 0.026 } })) },
+    rr_recess: { name: "Costodiaphragmatic recess: pleura without lung (9th intercostal space, mid-axillary → pleural cavity, not lung)", short: "Recess: pleura, no lung", color: "#fbbf24", body: "ribs", lm: true, dbl: true, glass: 0.42, parts: [0, 1].map((i) => ({ band: { a: LUNG[i], b: PLEU[i] } })) },
+    rr_mcl:    { name: "Midclavicular line (rib numbers along it)", short: "Midclavicular line", color: "#94a3b8", body: "ribs", lm: true, parts: [...guide((sd, y) => [sd * MCLX, y, ell(MCLX, y)]), ...numsAt("mcl")] },
+    rr_mal:    { name: "Mid-axillary line (rib numbers along it)", short: "Mid-axillary line", color: "#94a3b8", body: "ribs", lm: true, parts: [...guide((sd, y) => [sd * torsoR(y) * 0.94 * 1.05, y, 0]), ...numsAt("mal")] },
+    rr_mitral: { name: "Mitral area: 5th left intercostal space, midclavicular line (heard at the apex)", short: "Mitral area · 5th left space", color: "#fb7185", body: "ribs", lm: true, parts: [{ e: { p: mitral, s: [0.07, 0.07, 0.035] } }] },
+    rr_gb:     { name: "Gallbladder fundus: 9th right costal cartilage, midclavicular line", short: "Gallbladder · 9th cartilage", color: "#a3e635", body: "ribs", lm: true, parts: [{ e: { p: gbMark, s: [0.07, 0.07, 0.035] } }] }
+  });
+
   /* Relation cards. Each rel item: [label, [structure ids to highlight]] */
   const O = {
     brain: {
@@ -147,7 +202,7 @@
         Lateral: [["Two cerebral hemispheres joined by the corpus callosum (rostrum, genu, body, splenium)", ["brain"]]]
       },
       feat: ["Cerebrum: gray cortex OUTSIDE, white matter (tracts) inside", "Diencephalon: thalamus (80%, sensory relay), hypothalamus (homeostasis), epithalamus (pineal)", "Basal nuclei: caudate, putamen, globus pallidus; limbic system = emotional brain"],
-      clues: ["Sagittal MRI: identify cerebral hemisphere, corpus callosum, thalamus, cerebellum, midbrain, pons, medulla", "Cerebellar damage → ATAXIA", "CSF: choroid plexus → lateral → interventricular foramen → 3rd → cerebral aqueduct → 4th → Luschka/Magendie → subarachnoid space; blockage = hydrocephalus"]
+      clues: ["Sagittal magnetic resonance imaging (MRI): identify cerebral hemisphere, corpus callosum, thalamus, cerebellum, midbrain, pons, medulla", "Cerebellar damage → ATAXIA", "Cerebrospinal fluid (CSF): choroid plexus → lateral → interventricular foramen → 3rd → cerebral aqueduct → 4th → Luschka/Magendie → subarachnoid space; blockage = hydrocephalus"]
     },
     pituitary: {
       name: "Pituitary gland (hypophysis)", sys: "end", focus: ["pituitary"],
@@ -157,12 +212,12 @@
         Inferior: [["Pituitary fossa (sella turcica) of the sphenoid bone", ["sella"]]],
         Posterior: [["Near the interpeduncular fossa / brainstem", ["brainstem"]]]
       },
-      feat: ["POSTERIOR lobe (neurohypophysis): NERVOUS link — hypothalamo-hypophyseal tract from supraoptic & paraventricular nuclei → releases ADH + oxytocin", "ANTERIOR lobe (adenohypophysis): VASCULAR link — hypophyseal portal system → makes FLAT PiG: FSH, LH, ACTH, TSH, PRL, GH"],
-      clues: ["Tumor compresses optic chiasm → bitemporal hemianopia", "Stalk injury → ↓ADH → diabetes insipidus", "GH excess: before plates close = gigantism; after = acromegaly", "ACTH excess = Cushing disease; PRL excess = galactorrhea + amenorrhea"]
+      feat: ["POSTERIOR lobe (neurohypophysis): NERVOUS link — hypothalamo-hypophyseal tract from supraoptic & paraventricular nuclei → releases antidiuretic hormone (ADH) + oxytocin", "ANTERIOR lobe (adenohypophysis): VASCULAR link — hypophyseal portal system → makes FLAT PiG: Follicle-stimulating hormone (FSH), luteinizing hormone (LH), adrenocorticotropic hormone (ACTH), thyroid-stimulating hormone (TSH), prolactin (PRL), growth hormone (GH)"],
+      clues: ["Tumor compresses optic chiasm → bitemporal hemianopia", "Stalk injury → ↓antidiuretic hormone (ADH) → diabetes insipidus", "Growth hormone (GH) excess: before plates close = gigantism; after = acromegaly", "Adrenocorticotropic hormone (ACTH) excess = Cushing disease; prolactin (PRL) excess = galactorrhea + amenorrhea"]
     },
     spinalcord: {
       name: "Spinal cord", sys: "neu", focus: ["spinalcord"],
-      zoom: ["spinalcord", "cauda", "vertebrae", "brainstem", "pelvis"],
+      zoom: ["spinalcord", "cauda", "vertebrae", "brainstem", "pelvis", "lm_fm", "lm_t4", "lm_t10", "lm_t12", "lm_conus", "lm_lp", "lm_crest"],
       rel: {
         Superior: [["Continuous with the medulla oblongata at the foramen magnum", ["brainstem"]]],
         Inferior: [["Ends at L1–L2 (conus medullaris); filum terminale anchors it to the coccyx", ["cauda"]]],
@@ -181,12 +236,12 @@
         Lateral: [["Lobes wrap the sides of the trachea", ["trachea"]]],
         Inferior: [["Trachea continues down into the thorax", ["trachea"]]]
       },
-      feat: ["H-shaped: 2 lobes + isthmus overlying the anterior trachea", "Secretes T3/T4 (metabolism) and calcitonin (C cells, ↓Ca²⁺)", "Parathyroids: 2 pairs, PTH ↑Ca²⁺"],
-      clues: ["'What lies behind the thyroid?' → TRACHEA (a respiratory organ, not endocrine)", "Post-thyroidectomy tetany → parathyroids removed → ↓PTH", "Graves disease: neck mass + exophthalmos; cretinism = infant hypothyroidism"]
+      feat: ["H-shaped: 2 lobes + isthmus overlying the anterior trachea", "Secretes triiodothyronine (T3) and thyroxine (T4) (metabolism) and calcitonin (C cells, ↓Ca²⁺)", "Parathyroids: 2 pairs, parathyroid hormone (PTH) ↑Ca²⁺"],
+      clues: ["'What lies behind the thyroid?' → TRACHEA (a respiratory organ, not endocrine)", "Post-thyroidectomy tetany → parathyroids removed → ↓parathyroid hormone (PTH)", "Graves disease: neck mass + exophthalmos; cretinism = infant hypothyroidism"]
     },
     trachea: {
       name: "Larynx & trachea", sys: "res", focus: ["trachea", "larynx"],
-      zoom: ["trachea", "bronchi", "larynx", "thyroid", "esophagus", "aorta", "pulmtrunk", "rlung", "llung", "vertebrae"],
+      zoom: ["trachea", "bronchi", "larynx", "thyroid", "esophagus", "aorta", "pulmtrunk", "rlung", "llung", "vertebrae", "lm_t4"],
       rel: {
         Anterior: [["Thyroid isthmus (neck)", ["thyroid"]]],
         Posterior: [["ESOPHAGUS — trachea in front, esophagus behind", ["esophagus"]]],
@@ -195,7 +250,7 @@
         Lateral: [["Great vessels beside the carina: arch of aorta, pulmonary trunk", ["aorta", "pulmtrunk"]]]
       },
       feat: ["C-shaped hyaline cartilage rings + smooth muscle (prevent collapse)", "Right main bronchus: shorter, wider, more vertical", "Conducting zone: warms, humidifies, filters — no gas exchange"],
-      clues: ["CXR: trachea = dark midline AIR column (cartilage & muscle don't show; air does)", "Inhaled gas reaches the nasal cavity first, then larynx → trachea"]
+      clues: ["Chest X-ray (CXR): trachea = dark midline AIR column (cartilage & muscle don't show; air does)", "Inhaled gas reaches the nasal cavity first, then larynx → trachea"]
     },
     esophagus: {
       name: "Esophagus", sys: "dig", focus: ["esophagus"],
@@ -208,11 +263,11 @@
         Superior: [["Pharynx (begins ≈ C6)", []]]
       },
       feat: ["10 inches (25 cm), pharynx → stomach", "3 constrictions: beginning, MIDDLE (arch of aorta + left main bronchus), end", "Begins in the median plane, deviates left at the diaphragm"],
-      clues: ["NG tube must go > 25 cm", "GERD damages the DISTAL esophagus", "Barium swallow: indentations from aortic arch, left bronchus, heart"]
+      clues: ["Nasogastric (NG) tube must go > 25 cm", "Gastroesophageal reflux disease (GERD) damages the DISTAL esophagus", "Barium swallow: indentations from aortic arch, left bronchus, heart"]
     },
     heart: {
       name: "Heart", sys: "car", focus: ["heart", "coronary"],
-      zoom: ["heart", "coronary", "ra_mark", "lv_mark", "esophagus", "diaphragm", "rlung", "llung", "aorta", "svc", "ivc", "pulmtrunk", "pulmveins", "trachea", "sternum", "vertebrae", "hi_wall", "hi_ra", "hi_rv", "hi_la", "hi_lv", "hi_tri", "hi_mit", "hi_pap", "hi_semi"],
+      zoom: ["heart", "coronary", "ra_mark", "lv_mark", "esophagus", "diaphragm", "rlung", "llung", "aorta", "svc", "ivc", "pulmtrunk", "pulmveins", "trachea", "sternum", "vertebrae", "hi_wall", "hi_ra", "hi_rv", "hi_la", "hi_lv", "hi_tri", "hi_mit", "hi_pap", "hi_semi", "rr_mitral"],
       rel: {
         Anterior: [["Ribs and sternum", ["sternum"]]],
         Posterior: [["Thoracic vertebrae", ["vertebrae"]], ["ESOPHAGUS", ["esophagus"]]],
@@ -221,11 +276,11 @@
         Lateral: [["Right: medial surface of the right lung", ["rlung"]], ["Left: medial surface of the left lung", ["llung"]]]
       },
       feat: ["Right border = RIGHT ATRIUM; left border & apex = LEFT VENTRICLE", "Base ≠ diaphragmatic surface", "Pericardium: fibrous (outer) + serous (parietal & visceral); pericardial cavity between serous layers"],
-      clues: ["IV drug (any arm vein) → RA first; inhaled gas → LA first", "CXR: heart radio-opaque (white), lungs radiolucent (black)", "Auscultation areas A, P, T, M do NOT match anatomical valve positions", "Ischemic pain refers to the left arm"]
+      clues: ["Intravenous (IV) drug (any arm vein) → right atrium (RA) first; inhaled gas → left atrium (LA) first", "Chest X-ray (CXR): heart radio-opaque (white), lungs radiolucent (black)", "Auscultation areas A, P, T, M do NOT match anatomical valve positions", "Ischemic pain refers to the left arm"]
     },
     rlung: {
       name: "Right lung", sys: "res", focus: ["rlung"],
-      zoom: ["rlung", "bronchi", "heart", "svc", "ivc", "diaphragm", "liver", "trachea", "ribs"],
+      zoom: ["rlung", "bronchi", "heart", "svc", "ivc", "diaphragm", "liver", "trachea", "ribs", "rr_lung", "rr_pleura", "rr_recess", "rr_mcl", "rr_mal"],
       rel: {
         Medial: [["Heart, superior vena cava, inferior vena cava", ["heart", "svc", "ivc"]]],
         Inferior: [["Right dome of the diaphragm (liver below it)", ["diaphragm", "liver"]]],
@@ -233,11 +288,11 @@
         Superior: [["Apex rises into the root of the neck", []]]
       },
       feat: ["3 lobes (superior, middle, inferior), 2 fissures (oblique + horizontal)", "Horizontal fissure: superior from middle lobe", "10 bronchopulmonary segments (tertiary bronchus + pulmonary artery branch)"],
-      clues: ["Lung edge: MCL rib 6 · MAL rib 8 · posterior T10", "Pleura: MCL rib 8 · MAL rib 10 · posterior T12", "9th ICS mid-axillary → pleural cavity (costodiaphragmatic recess), NOT lung"]
+      clues: ["Lung edge: Midclavicular line (MCL) rib 6 · Mid-axillary line (MAL) rib 8 · posterior T10", "Pleura: Midclavicular line (MCL) rib 8 · Mid-axillary line (MAL) rib 10 · posterior T12", "9th intercostal space (ICS) mid-axillary → pleural cavity (costodiaphragmatic recess), NOT lung"]
     },
     llung: {
       name: "Left lung", sys: "res", focus: ["llung"],
-      zoom: ["llung", "bronchi", "heart", "aorta", "esophagus", "diaphragm", "stomach", "spleen", "trachea", "ribs"],
+      zoom: ["llung", "bronchi", "heart", "aorta", "esophagus", "diaphragm", "stomach", "spleen", "trachea", "ribs", "rr_lung", "rr_pleura", "rr_recess", "rr_mcl", "rr_mal"],
       rel: {
         Medial: [["Heart, AORTA, esophagus", ["heart", "aorta", "esophagus"]]],
         Inferior: [["Left dome of the diaphragm (stomach fundus & spleen below)", ["diaphragm", "stomach", "spleen"]]],
@@ -254,7 +309,7 @@
         Inferior: [["RIGHT dome: liver", ["liver"]], ["LEFT dome: stomach (fundus) and spleen", ["stomach", "spleen"]], ["Suprarenal glands lie between kidney and diaphragm", ["radrenal", "ladrenal"]]]
       },
       feat: ["Main muscle of quiet inspiration (with external intercostals); quiet expiration is passive", "Esophagus passes through and turns left into the stomach"],
-      clues: ["CXR: identify right and left domes; gastric bubble sits under the left dome", "Part of the stomach bed (D in 'DSK PTS')"]
+      clues: ["Chest X-ray (CXR): identify right and left domes; gastric bubble sits under the left dome", "Part of the stomach bed (D in 'DSK PTS')"]
     },
     liver: {
       name: "Liver", sys: "dig", focus: ["liver"],
@@ -265,19 +320,19 @@
         Inferior: [["Gallbladder on its inferior surface", ["gallbladder"]], ["Hepatic (right colic) flexure", ["largeint"]]],
         Medial: [["Left lobe overlaps the front of the stomach", ["stomach"]]]
       },
-      feat: ["Largest visceral organ, right upper quadrant", "2 lobes (right, left) + bare area not covered by peritoneum", "Portal vein: SMV + IMV + splenic vein"],
-      clues: ["Transverse CT: large organ anterior to the RIGHT kidney, not the left", "Coronal CT: largest organ under the right dome"]
+      feat: ["Largest visceral organ, right upper quadrant", "2 lobes (right, left) + bare area not covered by peritoneum", "Portal vein: Superior mesenteric vein (SMV) + inferior mesenteric vein (IMV) + splenic vein"],
+      clues: ["Transverse computed tomography (CT): large organ anterior to the RIGHT kidney, not the left", "Coronal computed tomography (CT): largest organ under the right dome"]
     },
     gallbladder: {
       name: "Gallbladder", sys: "dig", focus: ["gallbladder"],
-      zoom: ["gallbladder", "liver", "duodenum", "stomach", "largeint", "ribs"],
+      zoom: ["gallbladder", "liver", "duodenum", "stomach", "largeint", "ribs", "rr_gb"],
       rel: {
         Superior: [["Inferior surface of the liver", ["liver"]]],
         Medial: [["Duodenum (common bile duct → 2nd part)", ["duodenum"]]],
         Anterior: [["Surface: 9th right costal cartilage at the midclavicular line", ["ribs"]]]
       },
       feat: ["Pear-shaped: fundus, body, neck", "Stores bile; drains via the cystic duct"],
-      clues: ["Fundus surface marking = 9th right costal cartilage + MCL", "Bile duct + main pancreatic duct → hepatopancreatic ampulla → 2nd part of duodenum"]
+      clues: ["Fundus surface marking = 9th right costal cartilage + midclavicular line (MCL)", "Bile duct + main pancreatic duct → hepatopancreatic ampulla → 2nd part of duodenum"]
     },
     stomach: {
       name: "Stomach", sys: "dig", focus: ["stomach"],
@@ -301,14 +356,14 @@
         Inferior: [["Left (splenic) colic flexure", ["largeint"]]]
       },
       feat: ["Left upper quadrant", "Supplied by the celiac trunk"],
-      clues: ["Anterior relation of the LEFT kidney", "CT: LUQ organ posterior-lateral to the stomach"]
+      clues: ["Anterior relation of the LEFT kidney", "Computed tomography (CT): Left upper quadrant (LUQ) organ posterior-lateral to the stomach"]
     },
     pancreas: {
       name: "Pancreas", sys: "end", focus: ["pancreas"],
       zoom: ["pancreas", "duodenum", "stomach", "lkidney", "spleen", "aorta", "ivc", "trunks"],
       rel: {
         Anterior: [["Stomach (pancreas lies behind it, across the posterior abdominal wall)", ["stomach"]]],
-        Posterior: [["Left kidney", ["lkidney"]], ["Aorta and IVC", ["aorta", "ivc"]]],
+        Posterior: [["Left kidney", ["lkidney"]], ["Aorta and inferior vena cava (IVC)", ["aorta", "ivc"]]],
         Lateral: [["Head: inside the C-loop of the duodenum (right)", ["duodenum"]], ["Tail: toward the spleen (left)", ["spleen"]]]
       },
       feat: ["Head, neck, body, tail", "Endocrine (islets): insulin ↓ glucose", "Exocrine (acini): enzymes → main pancreatic duct (tail → head)"],
@@ -319,7 +374,7 @@
       zoom: ["duodenum", "pancreas", "stomach", "aorta", "ivc", "vertebrae", "gallbladder", "liver", "rkidney"],
       rel: {
         Medial: [["Head of the pancreas, inside the C-loop", ["pancreas"]]],
-        Posterior: [["3rd part crosses the AORTA, IVC and vertebral column", ["aorta", "ivc", "vertebrae"]]],
+        Posterior: [["3rd part crosses the AORTA, inferior vena cava (IVC) and vertebral column", ["aorta", "ivc", "vertebrae"]]],
         Superior: [["Pylorus of the stomach (1st part)", ["stomach"]], ["Liver and gallbladder", ["liver", "gallbladder"]]]
       },
       feat: ["10 inches, C-shaped, 4 parts: superior, descending, transverse, ascending", "Common bile duct + main pancreatic duct open into the 2nd (descending) part"],
@@ -327,19 +382,19 @@
     },
     rkidney: {
       name: "Right kidney", sys: "uri", focus: ["rkidney", "rhilum"],
-      zoom: ["rkidney", "rhilum", "liver", "radrenal", "ribs1112", "duodenum", "ivc", "ureters", "largeint", "vertebrae", "diaphragm"],
+      zoom: ["rkidney", "rhilum", "liver", "radrenal", "ribs1112", "duodenum", "ivc", "ureters", "largeint", "vertebrae", "diaphragm", "lm_t12"],
       rel: {
         Anterior: [["LIVER — also pushes the right kidney lower", ["liver"]], ["Intestines (duodenum, hepatic flexure)", ["duodenum", "largeint"]]],
         Posterior: [["Ribs 11 and 12", ["ribs1112"]]],
         Superior: [["Right suprarenal gland (superomedial), separated by a fascial septum", ["radrenal"]]],
-        Medial: [["Hilum: renal vessels, renal pelvis → ureter; renal vein → IVC", ["ureters", "ivc"]]]
+        Medial: [["Hilum: renal vessels, renal pelvis → ureter; renal vein → inferior vena cava (IVC)", ["ureters", "ivc"]]]
       },
       feat: ["Posterior abdomen T12–L3; RIGHT is lower", "Poles (superior/inferior), surfaces (anterior/posterior), borders (lateral/medial), hilum", "Cortex → medulla (pyramids → papillae) → minor calyx → major calyx → pelvis → ureter"],
-      clues: ["Transverse CT: liver in front of the right kidney but not the left", "Urogram: identify poles, borders, pelvis, ureter, bladder"]
+      clues: ["Transverse computed tomography (CT): liver in front of the right kidney but not the left", "Urogram: identify poles, borders, pelvis, ureter, bladder"]
     },
     lkidney: {
       name: "Left kidney", sys: "uri", focus: ["lkidney", "lhilum"],
-      zoom: ["lkidney", "lhilum", "stomach", "pancreas", "spleen", "ladrenal", "ribs1112", "largeint", "aorta", "ureters", "vertebrae", "diaphragm"],
+      zoom: ["lkidney", "lhilum", "stomach", "pancreas", "spleen", "ladrenal", "ribs1112", "largeint", "aorta", "ureters", "vertebrae", "diaphragm", "lm_t12"],
       rel: {
         Anterior: [["Stomach", ["stomach"]], ["Pancreas (body/tail)", ["pancreas"]], ["Spleen", ["spleen"]], ["Intestines (descending colon)", ["largeint"]]],
         Posterior: [["Ribs 11 and 12", ["ribs1112"]]],
@@ -379,8 +434,8 @@
         Posterior: [["Rectum lies POSTERIOR to the urinary bladder", ["bladder"]]],
         Medial: [["Small intestine is framed by the colon", ["smallint"]]]
       },
-      feat: ["1.5 m: cecum (RLQ) + appendix → ascending (right) → transverse → descending (left) → sigmoid → rectum → anal canal", "Teniae coli + haustrations"],
-      clues: ["Barium/double contrast: HAUSTRA identify colon", "Supply: SMA (proximal colon) + IMA (distal colon)"]
+      feat: ["1.5 m: cecum (right lower quadrant, RLQ) + appendix → ascending (right) → transverse → descending (left) → sigmoid → rectum → anal canal", "Teniae coli + haustrations"],
+      clues: ["Barium/double contrast: HAUSTRA identify colon", "Supply: Superior mesenteric artery (SMA; proximal colon) + inferior mesenteric artery (IMA; distal colon)"]
     },
     bladder: {
       name: "Urinary bladder", sys: "uri", focus: ["bladder"],
@@ -424,7 +479,7 @@
         Lateral: [["Uterine tubes → ovaries; suspensory ligament to the lateral pelvic wall", ["ovaries", "pelvis"]]]
       },
       feat: ["Peritoneum drapes uterus, tubes and ovaries (broad ligament)", "Ovary attachments: MESOVARIUM (posterior broad ligament), SUSPENSORY ligament (lateral pelvic wall, carries ovarian vessels), OVARIAN ligament (inferior pole → uterus)"],
-      clues: ["Follicles → estrogen (FSH); corpus luteum → progesterone (LH)", "Ovary surface smooth before puberty, scarred after repeated ovulations"]
+      clues: ["Follicles → estrogen (follicle-stimulating hormone, FSH); corpus luteum → progesterone (luteinizing hormone, LH)", "Ovary surface smooth before puberty, scarred after repeated ovulations"]
     }
   };
 
@@ -438,7 +493,7 @@
     ["What lies SUPERIOR to the heart?", "Great vessels, trachea, bronchi", ["Diaphragm", "Esophagus", "Ribs & sternum"]],
     ["What forms the RIGHT border of the heart?", "Right atrium", ["Right ventricle", "Left atrium", "Superior vena cava"]],
     ["What forms the LEFT border & apex of the heart?", "Left ventricle", ["Left atrium", "Right ventricle", "Pulmonary trunk"]],
-    ["Name the posterior relations of the stomach (stomach bed).", "Diaphragm, spleen, L kidney, pancreas, transverse colon, L suprarenal", ["Liver, gallbladder, R kidney", "Bladder, rectum, prostate", "Heart, esophagus, aorta"]],
+    ["Name the posterior relations of the stomach (stomach bed).", "Diaphragm, spleen, left kidney, pancreas, transverse colon, left suprarenal", ["Liver, gallbladder, right kidney", "Bladder, rectum, prostate", "Heart, esophagus, aorta"]],
     ["Is the left kidney in front of or behind the stomach?", "Behind the stomach", ["In front of the stomach", "Above the stomach", "Medial to the duodenum"]],
     ["What lies ANTERIOR to the right kidney (large organ)?", "Liver", ["Spleen", "Stomach", "Pancreas tail"]],
     ["What lies POSTERIOR to the kidneys?", "Ribs 11 & 12", ["Ribs 6 & 8", "Liver", "Pubic symphysis"]],
@@ -454,11 +509,11 @@
     ["What lies INFERIOR to the pituitary?", "Sella turcica of the sphenoid", ["Optic chiasm", "Hypothalamus", "Corpus callosum"]],
     ["What lies DORSAL to the pons, overlying the 4th ventricle?", "Cerebellum", ["Thalamus", "Medulla", "Corpus callosum"]],
     ["The medulla is continuous with what at the foramen magnum?", "Spinal cord", ["Pons", "Midbrain", "Cerebellum"]],
-    ["What lies medial to the RIGHT lung (unique to the right)?", "SVC & IVC", ["Aorta", "Esophagus", "Stomach"]],
-    ["What lies medial to the LEFT lung (unique to the left)?", "Aorta & esophagus", ["SVC", "IVC", "Liver"]],
+    ["What lies medial to the RIGHT lung (unique to the right)?", "Superior vena cava (SVC) & inferior vena cava (IVC)", ["Aorta", "Esophagus", "Stomach"]],
+    ["What lies medial to the LEFT lung (unique to the left)?", "Aorta & esophagus", ["Superior vena cava (SVC)", "Inferior vena cava (IVC)", "Liver"]],
     ["What structures sit beside the carina?", "Aortic arch & pulmonary trunk", ["Thyroid lobes", "Kidneys", "Suprarenal glands"]],
-    ["What causes the MIDDLE esophageal constriction?", "Aortic arch & left main bronchus", ["Heart & diaphragm", "Thyroid & larynx", "Right bronchus & SVC"]],
-    ["What lies POSTERIOR to the 3rd part of the duodenum?", "Aorta, IVC, vertebral column", ["Stomach", "Gallbladder", "Transverse colon"]],
+    ["What causes the MIDDLE esophageal constriction?", "Aortic arch & left main bronchus", ["Heart & diaphragm", "Thyroid & larynx", "Right bronchus & superior vena cava (SVC)"]],
+    ["What lies POSTERIOR to the 3rd part of the duodenum?", "Aorta, inferior vena cava (IVC), vertebral column", ["Stomach", "Gallbladder", "Transverse colon"]],
     ["What lies within the C-loop of the duodenum?", "Head of the pancreas", ["Tail of the pancreas", "Spleen", "Left kidney"]],
     ["What lies ANTERIOR to the pancreas?", "Stomach", ["Left kidney", "Aorta", "Spleen"]],
     ["Where are the parathyroid glands?", "Posterior surface of the thyroid", ["Superior pole of kidney", "Sella turcica", "Anterior to trachea"]],
@@ -466,7 +521,7 @@
     ["The spinal cord ends at which level (adult)?", "L1–L2", ["L4", "T12", "S2"]],
     ["Which landmark marks the L4 spine for lumbar puncture?", "Top of the iliac crest", ["Sternal angle", "Xiphoid", "9th costal cartilage"]],
     ["At which surface landmark is the carina?", "Sternal angle (T4–T5)", ["Xiphoid (T10)", "Iliac crest (L4)", "Thyroid cartilage (C4)"]],
-    ["Gallbladder fundus surface marking?", "9th right costal cartilage at the MCL", ["2nd left ICS", "Umbilicus", "5th left ICS MCL"]],
+    ["Gallbladder fundus surface marking?", "9th right costal cartilage at the midclavicular line (MCL)", ["2nd left intercostal space (ICS)", "Umbilicus", "5th left intercostal space (ICS) midclavicular line (MCL)"]],
     ["Lung lower edge at the MID-AXILLARY line?", "Rib 8", ["Rib 6", "Rib 10", "T12"]],
     ["Pleural lower limit at the MIDCLAVICULAR line?", "Rib 8", ["Rib 6", "Rib 10", "T10"]],
     ["Pleural lower limit POSTERIORLY?", "T12", ["T10", "L2", "Rib 10"]],
@@ -494,31 +549,31 @@
 
   // "Top 5" per organ: the relations and clues Dr. Ettarh stressed most (end-of-course review + slides)
   const TOP5 = {
-    brain: ["Brainstem order, top → bottom: midbrain → pons → medulla (medulla meets the cord at the foramen magnum)", "Cerebellum sits DORSAL to the pons, over the 4th ventricle; damage → ataxia", "Corpus callosum front → back: rostrum, genu, body, splenium", "Cerebrum: gray matter OUTSIDE, white inside (the cord is the opposite)", "CSF: choroid plexus → lateral → 3rd → cerebral aqueduct → 4th → subarachnoid space"],
-    pituitary: ["Sits in the sella turcica; OPTIC CHIASM directly above → tumor = bitemporal hemianopia", "Posterior lobe = NERVOUS link (tract) → releases ADH + oxytocin", "Anterior lobe (adenohypophysis) = VASCULAR link (portal veins) → FLAT PiG", "ADH and oxytocin are MADE in the supraoptic + paraventricular nuclei", "Stalk injury → ↓ADH → diabetes insipidus"],
-    spinalcord: ["Cord ends at L1–L2 (conus medullaris); filum terminale to the coccyx", "Iliac crest = L4 → lumbar puncture at L3–L4 / L4–L5", "H-shaped GRAY inside, WHITE outside; central canal in the middle (CSF)", "Posterior ramus → intrinsic back muscles + skin of the back", "Dorsal root and dorsal root ganglion are sensory only"],
-    thyroid: ["TRACHEA lies directly POSTERIOR to the thyroid (the classic question)", "Esophagus is further back, behind the trachea", "H-shaped: 2 lobes + isthmus over the anterior trachea", "Parathyroids on the POSTERIOR thyroid → tetany if removed", "Calcitonin ↓Ca²⁺ · PTH ↑Ca²⁺"],
-    trachea: ["Trachea in FRONT, esophagus BEHIND", "Carina = split into main bronchi at the sternal angle (T4–T5)", "Right main bronchus: shorter, wider, more vertical", "C-shaped cartilage rings, open at the back", "CXR: trachea = dark midline air column"],
-    esophagus: ["HEART lies directly in front → enlarged heart → difficulty swallowing", "Trachea in front (neck); vertebrae behind", "Middle constriction = aortic arch + left main bronchus", "25 cm long → NG tube must pass > 25 cm", "GERD damages the DISTAL esophagus"],
-    heart: ["POSTERIOR = esophagus + thoracic vertebrae", "INFERIOR = diaphragm · SUPERIOR = great vessels, trachea, bronchi", "Right border = RA · left border + apex = LV", "IV drug → RA first · inhaled gas → LA first", "LAD in the anterior interventricular sulcus = 'widowmaker' · mitral heard at 5th left ICS, MCL"],
-    rlung: ["3 lobes, 2 fissures (horizontal + oblique)", "Medial: heart, SVC, IVC", "Lung edge rib 6 · 8 · T10 → pleura rib 8 · 10 · T12 (2-rib rule)", "9th ICS mid-axillary → pleural cavity, NOT lung", "Visceral pleura covers the lung surface, into the fissures"],
+    brain: ["Brainstem order, top → bottom: midbrain → pons → medulla (medulla meets the cord at the foramen magnum)", "Cerebellum sits DORSAL to the pons, over the 4th ventricle; damage → ataxia", "Corpus callosum front → back: rostrum, genu, body, splenium", "Cerebrum: gray matter OUTSIDE, white inside (the cord is the opposite)", "Cerebrospinal fluid (CSF): choroid plexus → lateral → 3rd → cerebral aqueduct → 4th → subarachnoid space"],
+    pituitary: ["Sits in the sella turcica; OPTIC CHIASM directly above → tumor = bitemporal hemianopia", "Posterior lobe = NERVOUS link (tract) → releases antidiuretic hormone (ADH) + oxytocin", "Anterior lobe (adenohypophysis) = VASCULAR link (portal veins) → FLAT PiG", "Antidiuretic hormone (ADH) and oxytocin are MADE in the supraoptic + paraventricular nuclei", "Stalk injury → ↓antidiuretic hormone (ADH) → diabetes insipidus"],
+    spinalcord: ["Cord ends at L1–L2 (conus medullaris); filum terminale to the coccyx", "Iliac crest = L4 → lumbar puncture at L3–L4 / L4–L5", "H-shaped GRAY inside, WHITE outside; central canal in the middle (cerebrospinal fluid, CSF)", "Posterior ramus → intrinsic back muscles + skin of the back", "Dorsal root and dorsal root ganglion are sensory only"],
+    thyroid: ["TRACHEA lies directly POSTERIOR to the thyroid (the classic question)", "Esophagus is further back, behind the trachea", "H-shaped: 2 lobes + isthmus over the anterior trachea", "Parathyroids on the POSTERIOR thyroid → tetany if removed", "Calcitonin ↓Ca²⁺ · Parathyroid hormone (PTH) ↑Ca²⁺"],
+    trachea: ["Trachea in FRONT, esophagus BEHIND", "Carina = split into main bronchi at the sternal angle (T4–T5)", "Right main bronchus: shorter, wider, more vertical", "C-shaped cartilage rings, open at the back", "Chest X-ray (CXR): trachea = dark midline air column"],
+    esophagus: ["HEART lies directly in front → enlarged heart → difficulty swallowing", "Trachea in front (neck); vertebrae behind", "Middle constriction = aortic arch + left main bronchus", "25 cm long → nasogastric (NG) tube must pass > 25 cm", "Gastroesophageal reflux disease (GERD) damages the DISTAL esophagus"],
+    heart: ["POSTERIOR = esophagus + thoracic vertebrae", "INFERIOR = diaphragm · SUPERIOR = great vessels, trachea, bronchi", "Right border = Right atrium (RA) · left border + apex = Left ventricle (LV)", "Intravenous (IV) drug → right atrium (RA) first · inhaled gas → left atrium (LA) first", "Left anterior descending artery (LAD) in the anterior interventricular sulcus = 'widowmaker' · mitral heard at 5th left intercostal space (ICS), midclavicular line (MCL)"],
+    rlung: ["3 lobes, 2 fissures (horizontal + oblique)", "Medial: heart, superior vena cava (SVC), inferior vena cava (IVC)", "Lung edge rib 6 · 8 · T10 → pleura rib 8 · 10 · T12 (2-rib rule)", "9th intercostal space (ICS) mid-axillary → pleural cavity, NOT lung", "Visceral pleura covers the lung surface, into the fissures"],
     llung: ["2 lobes, 1 oblique fissure, cardiac notch, lingula", "AORTA is a medial relation of the LEFT lung only", "Medial: heart, aorta, esophagus", "Inferior: left dome of the diaphragm (fundus, spleen below)", "Costal, mediastinal, diaphragmatic = parietal pleura regions"],
-    diaphragm: ["Heart sits on its central part", "Right dome → liver below · left dome → stomach fundus + spleen below", "Gastric air bubble under the LEFT dome on CXR", "Main muscle of quiet inspiration", "D in the stomach bed 'DSK PTS'"],
+    diaphragm: ["Heart sits on its central part", "Right dome → liver below · left dome → stomach fundus + spleen below", "Gastric air bubble under the LEFT dome on chest X-ray (CXR)", "Main muscle of quiet inspiration", "D in the stomach bed 'DSK PTS'"],
     liver: ["LIVER is ANTERIOR to the RIGHT kidney (not the left) and pushes it lower", "Superior = diaphragm (right dome)", "Gallbladder on its inferior surface", "Largest visceral organ, right upper quadrant", "Celiac trunk supplies it"],
-    gallbladder: ["Fundus surface marking: 9th right costal cartilage at the MCL", "Under the inferior surface of the liver", "Bile duct + pancreatic duct → ampulla → 2nd part of duodenum", "Pear-shaped: fundus, body, neck", "Drains via the cystic duct"],
+    gallbladder: ["Fundus surface marking: 9th right costal cartilage at the midclavicular line (MCL)", "Under the inferior surface of the liver", "Bile duct + pancreatic duct → ampulla → 2nd part of duodenum", "Pear-shaped: fundus, body, neck", "Drains via the cystic duct"],
     stomach: ["Stomach bed 'DSK PTS': Diaphragm, Spleen, L Kidney, Pancreas, Transverse colon, L Suprarenal", "Left kidney lies BEHIND the stomach", "Fundus = dome above the cardiac notch, holds the gas bubble", "Left upper quadrant · celiac trunk", "Posterior ulcer → pancreas at risk"],
     spleen: ["Left upper quadrant, under the left dome", "Part of the stomach bed", "Anterior relation of the LEFT kidney", "Tail of the pancreas reaches it", "Celiac trunk supplies it"],
-    pancreas: ["Lies BEHIND the stomach (stomach bed)", "Head inside the duodenal C-loop", "Ducts open into the 2nd part of the duodenum", "Islets: insulin ↓glucose (lack = diabetes mellitus)", "Anterior to the left kidney, aorta and IVC"],
-    duodenum: ["C-loop around the head of the pancreas", "2nd part receives the bile + pancreatic ducts", "3rd part crosses in FRONT of the aorta, IVC and spine", "10 inches, 4 parts", "Celiac + SMA supply"],
+    pancreas: ["Lies BEHIND the stomach (stomach bed)", "Head inside the duodenal C-loop", "Ducts open into the 2nd part of the duodenum", "Islets: insulin ↓glucose (lack = diabetes mellitus)", "Anterior to the left kidney, aorta and inferior vena cava (IVC)"],
+    duodenum: ["C-loop around the head of the pancreas", "2nd part receives the bile + pancreatic ducts", "3rd part crosses in FRONT of the aorta, inferior vena cava (IVC) and spine", "10 inches, 4 parts", "Celiac + superior mesenteric artery (SMA) supply"],
     rkidney: ["LIVER lies in front → right kidney sits LOWER", "Ribs 11 and 12 behind", "Suprarenal gland on the superomedial pole", "T12–L3", "Medulla = pyramids (loops of Henle) deep to the cortex"],
-    lkidney: ["Lies BEHIND the stomach (stomach bed)", "Anterior: stomach, pancreas, spleen, intestines, NOT the liver", "Ribs 11 and 12 behind", "Higher than the right kidney", "Renal vein → IVC; left testicular vein drains into it"],
+    lkidney: ["Lies BEHIND the stomach (stomach bed)", "Anterior: stomach, pancreas, spleen, intestines, NOT the liver", "Ribs 11 and 12 behind", "Higher than the right kidney", "Renal vein → inferior vena cava (IVC); left testicular vein drains into it"],
     adrenals: ["Superomedial pole of each kidney, separated by a fascial septum", "Glomerulosa = aldosterone (Na⁺/K⁺, salt)", "Fasciculata = cortisol (sugar) · reticularis = androgens (sex)", "Medulla = epinephrine + norepinephrine", "Left gland behind the stomach; right behind the liver"],
-    smallint: ["Ileum: final + longest (~60%), Peyer's patches, upper pelvis", "Jejunum ~40%: plicae circulares (feathery on barium)", "Small intestine is SUPERIOR to the bladder", "No haustra (the colon has them)", "Celiac + SMA supply"],
-    largeint: ["Teniae coli → haustra; epiploic appendages = fat pouches on the outside", "Haustra identify the colon on contrast films", "Rectum lies POSTERIOR to the bladder", "Ascending (right) → transverse → descending (left) → sigmoid → rectum", "SMA (proximal) + IMA (distal colon)"],
+    smallint: ["Ileum: final + longest (~60%), Peyer's patches, upper pelvis", "Jejunum ~40%: plicae circulares (feathery on barium)", "Small intestine is SUPERIOR to the bladder", "No haustra (the colon has them)", "Celiac + superior mesenteric artery (SMA) supply"],
+    largeint: ["Teniae coli → haustra; epiploic appendages = fat pouches on the outside", "Haustra identify the colon on contrast films", "Rectum lies POSTERIOR to the bladder", "Ascending (right) → transverse → descending (left) → sigmoid → rectum", "Superior mesenteric artery (SMA; proximal) + inferior mesenteric artery (IMA; distal colon)"],
     bladder: ["ANTERIOR = pubic symphysis", "POSTERIOR = rectum (uterus in between in females)", "SUPERIOR = small intestine", "INFERIOR = prostate (male)", "Detrusor smooth muscle; urethra 8 in (male) vs 2 in"],
     prostate: ["Directly INFERIOR to the bladder", "Prostatic urethra passes through it", "Rectum behind it", "Pubic symphysis in front", "Links the reproductive tract to the urinary tract"],
     testes: ["Hydrocele = fluid in the tunica vaginalis (glows)", "Varicocele mostly LEFT: left testicular vein → left renal vein", "Tubules → rete testis → efferent ductules → epididymis → ductus deferens", "Spermatic cord: ductus deferens, testicular artery, pampiniform plexus", "Tunica albuginea sends septa inward"],
-    uterus: ["Uterus sits BETWEEN the bladder (front) and rectum (back)", "Site of implantation and gestation", "Suspensory ligament → lateral pelvic wall, carries ovarian vessels", "Ovarian ligament → uterus · mesovarium → broad ligament", "Follicle → estrogen (FSH) · corpus luteum → progesterone (LH)"]
+    uterus: ["Uterus sits BETWEEN the bladder (front) and rectum (back)", "Site of implantation and gestation", "Suspensory ligament → lateral pelvic wall, carries ovarian vessels", "Ovarian ligament → uterus · mesovarium → broad ligament", "Follicle → estrogen (follicle-stimulating hormone, FSH) · corpus luteum → progesterone (luteinizing hormone, LH)"]
   };
 
   window.MBS = window.MBS || {};

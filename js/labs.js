@@ -8,9 +8,9 @@
 
   /* ================= HEART FLOW TRACER ================= */
   const N = { arm: [40, 376], cava: [60, 250], ra: [158, 152], tri: [166, 200], rv: [168, 262], pv: [212, 178], trunk: [207, 124], lungs: [220, 68], pvs: [330, 96], la: [296, 150], mit: [290, 198], lv: [284, 262], aov: [238, 178], aorta: [400, 230], body: [270, 376], nose: [220, 17], airway: [220, 38] };
-  const NAMES = { arm: "Vein in the left arm", cava: "Superior/inferior vena cava", ra: "Right atrium", tri: "Tricuspid (right AV) valve", rv: "Right ventricle", pv: "Pulmonary valve", trunk: "Pulmonary trunk", lungs: "Lungs (alveoli & capillaries)", pvs: "Pulmonary veins", la: "Left atrium", mit: "Mitral (left AV) valve", lv: "Left ventricle", aov: "Aortic valve", aorta: "Aorta", body: "Body tissues (capillaries)", nose: "Nasal cavity", airway: "Larynx → trachea → bronchi" };
+  const NAMES = { arm: "Vein in the left arm", cava: "Superior/inferior vena cava", ra: "Right atrium", tri: "Tricuspid (right atrioventricular (AV)) valve", rv: "Right ventricle", pv: "Pulmonary valve", trunk: "Pulmonary trunk", lungs: "Lungs (alveoli & capillaries)", pvs: "Pulmonary veins", la: "Left atrium", mit: "Mitral (left atrioventricular (AV)) valve", lv: "Left ventricle", aov: "Aortic valve", aorta: "Aorta", body: "Body tissues (capillaries)", nose: "Nasal cavity", airway: "Larynx → trachea → bronchi" };
   const ROUTES = {
-    iv: { title: "IV antibiotic in a left-arm vein", path: ["arm", "cava", "ra", "tri", "rv", "pv", "trunk", "lungs", "pvs", "la", "mit", "lv", "aov", "aorta", "body"], first: "ra", why: "All systemic veins return through the venae cavae to the RIGHT ATRIUM — it doesn't matter which arm." },
+    iv: { title: "Intravenous (IV) antibiotic in a left-arm vein", path: ["arm", "cava", "ra", "tri", "rv", "pv", "trunk", "lungs", "pvs", "la", "mit", "lv", "aov", "aorta", "body"], first: "ra", why: "All systemic veins return through the venae cavae to the RIGHT ATRIUM — it doesn't matter which arm." },
     gas: { title: "Inhaled anesthetic gas (mask)", path: ["nose", "airway", "lungs", "pvs", "la", "mit", "lv", "aov", "aorta", "body", "cava", "ra"], first: "la", why: "The gas is absorbed in the alveoli and returns in the 4 pulmonary veins to the LEFT ATRIUM first. The first AIRWAY reached is the nasal cavity." }
   };
   const fl = { route: "iv", i: 0, mode: "trace", anim: null, wrong: 0, play: !reduce, slow: false, t: 0, raf: 0, last: 0 };
@@ -78,7 +78,7 @@
     const V = $("hv-vent"), A = $("hv-atr");
     if (V) V.setAttribute("transform", `translate(${228 * (1 - vs)},${250 * (1 - vs)}) scale(${vs})`);
     if (A) A.setAttribute("transform", `translate(${228 * (1 - as)},${156 * (1 - as)}) scale(${as})`);
-    const ph = $("hv-phase"); if (ph) ph.textContent = sys > 0.5 ? "SYSTOLE · ventricles contract · AV valves shut, semilunar valves open" : atr > 0.3 ? "Atrial contraction · topping up the ventricles" : "DIASTOLE · ventricles fill · AV valves open, semilunar valves shut";
+    const ph = $("hv-phase"); if (ph) ph.textContent = sys > 0.5 ? "SYSTOLE · ventricles contract · Atrioventricular (AV) valves shut, semilunar valves open" : atr > 0.3 ? "Atrial contraction · topping up the ventricles" : "DIASTOLE · ventricles fill · Atrioventricular (AV) valves open, semilunar valves shut";
     const c = host.children, speed = 34 + 60 * sys; fl.flow = (fl.flow || 0) + (fl.play ? dt * speed * (fl.slow ? 0.3 : 1) : 0);
     for (let i = 0; i < c.length; i++) { const d = fl.flow + (i / NP) * LTOT, q = loopAt(d); c[i].setAttribute("cx", q[0].toFixed(1)); c[i].setAttribute("cy", q[1].toFixed(1)); c[i].setAttribute("fill", mix(oxyAt(d))); }
     fl.raf = requestAnimationFrame(heartFrame);
@@ -146,14 +146,14 @@
       opts = shuffle([nextKey, ...pool]).map((k) => `<button class="btn" data-next="${k}">${esc(NAMES[k])}</button>`).join("");
     }
     $("lab-body").innerHTML = `<div class="lab-grid"><div class="card">${flowSVG()}</div><div class="card">
-      <div class="seg" id="flow-route"><button data-r="iv" class="${fl.route === "iv" ? "on" : ""}">IV drug (left arm)</button><button data-r="gas" class="${fl.route === "gas" ? "on" : ""}">Inhaled gas</button></div>
+      <div class="seg" id="flow-route"><button data-r="iv" class="${fl.route === "iv" ? "on" : ""}">Intravenous (IV) drug (left arm)</button><button data-r="gas" class="${fl.route === "gas" ? "on" : ""}">Inhaled gas</button></div>
       <div class="row gap wrap mt"><div class="seg" id="flow-mode"><button data-m="trace" class="${fl.mode === "trace" ? "on" : ""}">I trace it</button><button data-m="watch" class="${fl.mode === "watch" ? "on" : ""}">Watch</button></div><button class="btn sm ghost" id="flow-reset">Restart</button></div>
       <div class="row gap wrap mt"><button class="btn sm" id="hv-play">${fl.play ? "❚❚ Pause heart" : "▶ Play heart"}</button><label class="switch"><input type="checkbox" id="hv-slow" ${fl.slow ? "checked" : ""}><span></span>Slow motion</label></div>
       <h3 class="mt">${esc(r.title)}</h3>
       <div class="steps">${done.map((k) => `<span class="step done">${esc(NAMES[k])}</span>`).join("")}</div>
       ${nextKey ? (fl.mode === "trace" ? `<p><b>Where does it go next?</b> <span class="muted">${fl.wrong ? `${fl.wrong} miss${fl.wrong > 1 ? "es" : ""}` : ""}</span></p><div class="choices">${opts}</div>` : `<button class="btn primary" id="flow-play">Play route</button>`)
         : `<div class="fact"><b class="good">Route complete.</b> First heart chamber reached: <b>${esc(NAMES[r.first])}</b>. ${esc(r.why)}</div>`}
-      <div class="fact hy"><b>Valve check:</b> RA → <b>tricuspid</b> → RV → <b>pulmonary valve</b> → pulmonary trunk · LA → <b>mitral</b> → LV → <b>aortic valve</b> → aorta. Chordae tendineae stop the AV valve leaflets everting into the atria.</div>
+      <div class="fact hy"><b>Valve check:</b> right atrium (RA) → <b>tricuspid</b> → right ventricle (RV) → <b>pulmonary valve</b> → pulmonary trunk · Left atrium (LA) → <b>mitral</b> → left ventricle (LV) → <b>aortic valve</b> → aorta. Chordae tendineae stop the atrioventricular (AV) valve leaflets everting into the atria.</div>
     </div></div>`;
     placeDot(N[r.path[fl.i]]);
     startHeart();
@@ -240,9 +240,9 @@
   }
   function renderPleura() {
     const s = pl.score;
-    $("lab-body").innerHTML = `<div class="lab-grid"><div class="card"><p class="muted sm">Chest wall "unrolled" from front (MCL) to side (MAL) to back. Blue = lung; yellow = pleural cavity below the lung (costodiaphragmatic recess). Click any intercostal space to insert the needle.</p>${pleuraSVG()}</div>
+    $("lab-body").innerHTML = `<div class="lab-grid"><div class="card"><p class="muted sm">Chest wall "unrolled" from front (midclavicular line, MCL) to side (mid-axillary line, MAL) to back. Blue = lung; yellow = pleural cavity below the lung (costodiaphragmatic recess). Click any intercostal space to insert the needle.</p>${pleuraSVG()}</div>
       <div class="card"><div class="row gap wrap"><div class="seg" id="pl-side"><button data-s="right" class="${pl.side === "right" ? "on" : ""}">Right side</button><button data-s="left" class="${pl.side === "left" ? "on" : ""}">Left side</button></div><button class="btn sm" id="pl-quiz">Quiz me</button></div>
-      <div class="fact hy"><b>2-rib rule</b><br>Lung edge: MCL <b>rib 6</b> · MAL <b>rib 8</b> · posterior <b>T10</b><br>Parietal pleura: MCL <b>rib 8</b> · MAL <b>rib 10</b> · posterior <b>T12</b></div>
+      <div class="fact hy"><b>2-rib rule</b><br>Lung edge: Midclavicular line (MCL) <b>rib 6</b> · Mid-axillary line (MAL) <b>rib 8</b> · posterior <b>T10</b><br>Parietal pleura: MCL <b>rib 8</b> · MAL <b>rib 10</b> · posterior <b>T12</b></div>
       <div id="pl-out"><p class="muted">Pick an intercostal space on the diagram.</p></div>
       <p class="muted">Quiz score: <b>${s.ok}</b> / ${s.n}</p></div></div>`;
   }
@@ -419,10 +419,10 @@
 
   /* ================= PITUITARY & ENDOCRINE MATCHER ================= */
   const ROUNDS = [
-    { t: "Which lobe releases each hormone?", b: ["Anterior pituitary (adenohypophysis)", "Posterior pituitary (neurohypophysis)"], i: [["GH", 0], ["ACTH", 0], ["TSH", 0], ["FSH", 0], ["LH", 0], ["Prolactin (PRL)", 0], ["ADH (vasopressin)", 1], ["Oxytocin", 1]] },
+    { t: "Which lobe releases each hormone?", b: ["Anterior pituitary (adenohypophysis)", "Posterior pituitary (neurohypophysis)"], i: [["Growth hormone (GH)", 0], ["Adrenocorticotropic hormone (ACTH)", 0], ["Thyroid-stimulating hormone (TSH)", 0], ["Follicle-stimulating hormone (FSH)", 0], ["Luteinizing hormone (LH)", 0], ["Prolactin (PRL)", 0], ["Antidiuretic hormone (ADH; vasopressin)", 1], ["Oxytocin", 1]] },
     { t: "Vascular or nervous connection?", b: ["ANTERIOR lobe · vascular link", "POSTERIOR lobe · nervous link"], i: [["Hypophyseal portal veins", 0], ["Hypothalamic releasing & inhibiting hormones", 0], ["Glandular tissue", 0], ["Hypothalamo-hypophyseal tract", 1], ["Axons from supraoptic & paraventricular nuclei", 1], ["Nerve tissue that stores hormones", 1]] },
-    { t: "Match the clinical picture to the hormone", b: ["GH", "ACTH", "ADH", "Prolactin", "T3/T4 (thyroid)", "PTH"], i: [["Acromegaly (adult: big hands, feet, jaw)", 0], ["Gigantism (before growth plates close)", 0], ["Cushing disease (moon face, buffalo hump)", 1], ["Diabetes insipidus (too little)", 2], ["SIADH: hyponatremia (too much)", 2], ["Galactorrhea + amenorrhea", 3], ["Graves disease: exophthalmos", 4], ["Cretinism (infant)", 4], ["Tetany after thyroidectomy", 5]] },
-    { t: "Link each product to its organ (cross-system)", b: ["Pituitary", "Thyroid", "Parathyroid", "Adrenal cortex", "Adrenal medulla", "Pancreas (islets)", "Ovary", "Testis"], i: [["TSH", 0], ["Growth hormone", 0], ["T3 & T4", 1], ["Calcitonin", 1], ["PTH", 2], ["Aldosterone", 3], ["Cortisol", 3], ["Epinephrine", 4], ["Insulin", 5], ["Estrogen", 6], ["Progesterone (corpus luteum)", 6], ["Testosterone (Leydig cells)", 7]] }
+    { t: "Match the clinical picture to the hormone", b: ["Growth hormone (GH)", "Adrenocorticotropic hormone (ACTH)", "Antidiuretic hormone (ADH)", "Prolactin", "Triiodothyronine (T3) / thyroxine (T4)", "Parathyroid hormone (PTH)"], i: [["Acromegaly (adult: big hands, feet, jaw)", 0], ["Gigantism (before growth plates close)", 0], ["Cushing disease (moon face, buffalo hump)", 1], ["Diabetes insipidus (too little)", 2], ["Syndrome of inappropriate antidiuretic hormone (SIADH): hyponatremia (too much)", 2], ["Galactorrhea + amenorrhea", 3], ["Graves disease: exophthalmos", 4], ["Cretinism (infant)", 4], ["Tetany after thyroidectomy", 5]] },
+    { t: "Link each product to its organ (cross-system)", b: ["Pituitary", "Thyroid", "Parathyroid", "Adrenal cortex", "Adrenal medulla", "Pancreas (islets)", "Ovary", "Testis"], i: [["Thyroid-stimulating hormone (TSH)", 0], ["Growth hormone", 0], ["T3 & T4", 1], ["Calcitonin", 1], ["Parathyroid hormone (PTH)", 2], ["Aldosterone", 3], ["Cortisol", 3], ["Epinephrine", 4], ["Insulin", 5], ["Estrogen", 6], ["Progesterone (corpus luteum)", 6], ["Testosterone (Leydig cells)", 7]] }
   ];
   const pm = { r: 0, sel: null, done: {}, miss: 0, order: [] };
   function pitSVG() {
@@ -451,7 +451,7 @@
     const R = ROUNDS[pm.r];
     if (!pm.order.length) pm.order = shuffle(R.i.map((_, k) => k));
     const left = pm.order.filter((k) => !pm.done[k]);
-    $("lab-body").innerHTML = `<div class="lab-grid"><div class="card">${pitSVG()}<div class="fact hy"><b>Say it out loud:</b> Nerves go to the back (posterior); blood goes to the front (anterior). Anterior lobe = <b>FLAT PiG</b>: FSH · LH · ACTH · TSH · PRL · GH. Posterior releases only ADH + oxytocin.</div></div>
+    $("lab-body").innerHTML = `<div class="lab-grid"><div class="card">${pitSVG()}<div class="fact hy"><b>Say it out loud:</b> Nerves go to the back (posterior); blood goes to the front (anterior). Anterior lobe = <b>FLAT PiG</b>: Follicle-stimulating hormone (FSH) · Luteinizing hormone (LH) · Adrenocorticotropic hormone (ACTH) · Thyroid-stimulating hormone (TSH) · Prolactin (PRL) · Growth hormone (GH). Posterior releases only antidiuretic hormone (ADH) + oxytocin.</div></div>
       <div class="card"><div class="row between wrap gap"><div class="seg" id="pm-rounds">${ROUNDS.map((x, k) => `<button data-pr="${k}" class="${k === pm.r ? "on" : ""}">${k + 1}</button>`).join("")}</div><span class="muted">${Object.keys(pm.done).length}/${R.i.length} · misses ${pm.miss}</span></div>
       <h3 class="mt">${esc(R.t)}</h3><p class="muted sm">Tap a tile, then tap where it belongs.</p>
       <div class="tiles">${left.map((k) => `<button class="tile${pm.sel === k ? " sel" : ""}" data-pt="${k}">${esc(R.i[k][0])}</button>`).join("") || `<p class="good"><b>Round complete!</b> ${pm.r < ROUNDS.length - 1 ? `<button class="btn sm primary" data-pr="${pm.r + 1}">Next round →</button>` : ""}</p>`}</div>

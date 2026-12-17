@@ -57,17 +57,17 @@
     <div class="cols2">
       <div><h4 class="good">In scope</h4><ul>
         <li>Features &amp; relations: heart, kidneys, bladder, stomach, liver, gallbladder, trachea, thyroid, suprarenals, uterus, ovaries</li>
-        <li>Normal imaging: chest X-ray, barium/double-contrast GI, urogram &amp; transverse CT, sagittal brain MRI</li>
+        <li>Normal imaging: chest X-ray, barium/double-contrast gastrointestinal (GI), urogram &amp; transverse computed tomography (CT), sagittal brain magnetic resonance imaging (MRI)</li>
         <li>Isometric / concentric / eccentric; tendon vs aponeurosis</li>
         <li>Pituitary lobes and linking hormones to their organ</li>
-        <li>Lung vs pleura rib levels; CSF flow; lumbar puncture landmarks</li>
+        <li>Lung vs pleura rib levels; cerebrospinal fluid (CSF) flow; lumbar puncture landmarks</li>
       </ul></div>
       <div><h4 class="bad">Not tested</h4><ul>
         <li>Individual muscle names, muscle-shape examples, origin vs insertion</li>
         <li>Retinacula and synovial sheaths as stand-alone trivia</li>
         <li>Named peripheral vessels (subclavian, brachial…) and tiny relations like lymph nodes</li>
-        <li>GI arteries beyond celiac, SMA and IMA</li>
-        <li>Deep neuroanatomy beyond major CNS structures</li>
+        <li>GI arteries beyond celiac, superior mesenteric artery (SMA) and inferior mesenteric artery (IMA)</li>
+        <li>Deep neuroanatomy beyond major central nervous system (CNS) structures</li>
       </ul></div>
     </div>
   </div>
@@ -96,7 +96,7 @@
         <div id="bq-prompt"></div>
         <div class="row gap"><span id="bq-score" class="muted"></span><button class="btn sm" id="bq-skip">Skip</button><button class="btn sm primary" id="bq-next" hidden>Next organ</button><button class="btn sm ghost" id="bq-reset">Reset</button></div>
       </div>
-      <div class="vp" id="v-body"><div class="tip" id="v-body-tip" hidden></div><div class="zoom-ctl"><button class="zbtn" data-zoom="in" data-vp="body" aria-label="Zoom in"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15 15l5.5 5.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M7 10h6M10 7v6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button><button class="zbtn" data-zoom="out" data-vp="body" aria-label="Zoom out"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15 15l5.5 5.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M7 10h6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div><div class="vp-hint" id="vp-hint">Drag to rotate · scroll/pinch or +/− to zoom · click an organ</div></div>
+      <div class="vp" id="v-body"><div class="tip" id="v-body-tip" hidden></div><button class="ribs-tg" id="ribs-tg" aria-pressed="false" title="Show numbered ribs, the midclavicular and mid-axillary lines, and the lung vs pleura edges">Ribs &amp; lines</button><div class="ribs-key" id="ribs-key" hidden><span><i style="--c:#38bdf8"></i>Lung edge 6 · 8 · T10</span><span><i style="--c:#f472b6"></i>Pleura edge 8 · 10 · T12</span><span><i style="--c:#fbbf24"></i>Recess: pleura, no lung</span><span><i style="--c:#fb7185"></i>Mitral area</span><span><i style="--c:#a3e635"></i>Gallbladder fundus</span></div><div class="zoom-ctl"><button class="zbtn" data-zoom="in" data-vp="body" aria-label="Zoom in"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15 15l5.5 5.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M7 10h6M10 7v6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button><button class="zbtn" data-zoom="out" data-vp="body" aria-label="Zoom out"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15 15l5.5 5.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M7 10h6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div><div class="vp-hint" id="vp-hint">Drag to rotate · scroll/pinch or +/− to zoom · click an organ</div></div>
       <div id="organ-chips" class="row gap wrap chips"></div>
       <div class="kbd-hint">Keys: <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> rotate ZOOM (<kbd>Shift</kbd> = body) · <kbd>1</kbd>–<kbd>5</kbd> Front/Back/Left/Right/Top · <kbd>+</kbd><kbd>−</kbd> zoom · <kbd>L</kbd> label mode (Tap / All / Test me) · press and hold ZOOM to peek at all labels · <kbd>S</kbd> spin · <kbd>F</kbd> full screen · <kbd>R</kbd> reset · tap a ZOOM label for its best view (<kbd>Esc</kbd> back)</div>
     </div>

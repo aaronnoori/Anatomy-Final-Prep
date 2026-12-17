@@ -87,24 +87,24 @@
     ["contract", "mus", "Suitcase contractions", [["Isometric", "Too heavy: tension, no length change"], ["Concentric", "Lifting it: muscle shortens"], ["Eccentric", "Lowering it: muscle lengthens"]]],
     ["attach", "mus", "Attachments", [["Tendon", "Cord: muscle to bone"], ["Aponeurosis", "Broad flat sheet"], ["Ligament", "Bone to bone"], ["Neuromuscular junction", "Nerve meets muscle"]]],
     ["mtypes", "mus", "Muscle types", [["Skeletal", "Striated, voluntary"], ["Cardiac", "Striated, involuntary"], ["Smooth", "Non-striated, involuntary"]]],
-    ["valves", "car", "Valves", [["Tricuspid", "RA → RV"], ["Mitral", "LA → LV"], ["Pulmonary valve", "RV → pulmonary trunk"], ["Aortic valve", "LV → aorta"], ["Mitral (heard)", "Apex: 5th left ICS, MCL"]]],
+    ["valves", "car", "Valves", [["Tricuspid", "Right atrium (RA) → right ventricle (RV)"], ["Mitral", "Left atrium (LA) → left ventricle (LV)"], ["Pulmonary valve", "Right ventricle (RV) → pulmonary trunk"], ["Aortic valve", "Left ventricle (LV) → aorta"], ["Mitral (heard)", "Apex: 5th left intercostal space (ICS), midclavicular line (MCL)"]]],
     ["heartrel", "car", "Heart relations & borders", [["Posterior", "Esophagus, vertebrae"], ["Inferior", "Diaphragm"], ["Anterior", "Sternum, ribs"], ["Right border", "Right atrium"], ["Left border + apex", "Left ventricle"]]],
-    ["firsts", "car", "First chamber reached", [["IV drug in an arm vein", "Right atrium"], ["Inhaled gas (pulmonary veins)", "Left atrium"], ["Coronary sinus drains to", "Right atrium "], ["LAD lies in", "Anterior interventricular sulcus"]]],
+    ["firsts", "car", "First chamber reached", [["Intravenous (IV) drug in an arm vein", "Right atrium"], ["Inhaled gas (pulmonary veins)", "Left atrium"], ["Coronary sinus drains to", "Right atrium "], ["Left anterior descending artery (LAD) lies in", "Anterior interventricular sulcus"]]],
     ["bladrel", "uri", "Bladder relations", [["Anterior", "Pubic symphysis"], ["Posterior", "Rectum"], ["Superior", "Small intestine"], ["Inferior (male)", "Prostate"]]],
     ["kidflow", "uri", "Kidney inside out", [["Renal pyramids", "Loops of Henle, collecting ducts"], ["Papilla", "Drains into a minor calyx"], ["Minor calyx", "Joins a major calyx"], ["Major calyx", "Joins the renal pelvis"], ["Renal pelvis", "Continues as the ureter"]]],
     ["kidrel", "uri", "Kidney facts", [["Right kidney sits lower", "Liver above it"], ["Behind both kidneys", "Ribs 11 and 12"], ["Kidney span", "T12–L3"], ["Suprarenal gland", "Superomedial pole"]]],
-    ["supply", "dig", "Blood supply (3 trunks)", [["Stomach", "Celiac"], ["Small intestine", "Celiac + SMA"], ["Large intestine", "SMA + IMA"]]],
-    ["gut", "dig", "Spot the gut segment", [["Haustra", "Colon"], ["Plicae circulares", "Jejunum"], ["Peyer's patches", "Ileum"], ["Gas bubble on CXR", "Stomach fundus"], ["Ducts open here", "2nd part of duodenum"]]],
-    ["digland", "dig", "Landmarks", [["Gallbladder fundus", "9th R costal cartilage, MCL"], ["3rd part of duodenum", "Crosses aorta, IVC, spine"], ["Esophagus middle constriction", "Aortic arch + L main bronchus"], ["Stomach bed", "DSK PTS"]]],
-    ["pleura", "res", "Pleural collections", [["Pneumothorax", "Air"], ["Hydrothorax", "Fluid"], ["Hemothorax", "Blood"], ["9th ICS mid-axillary", "Costodiaphragmatic recess"]]],
+    ["supply", "dig", "Blood supply (3 trunks)", [["Stomach", "Celiac"], ["Small intestine", "Celiac + superior mesenteric artery (SMA)"], ["Large intestine", "Superior mesenteric artery (SMA) + inferior mesenteric artery (IMA)"]]],
+    ["gut", "dig", "Spot the gut segment", [["Haustra", "Colon"], ["Plicae circulares", "Jejunum"], ["Peyer's patches", "Ileum"], ["Gas bubble on chest X-ray (CXR)", "Stomach fundus"], ["Ducts open here", "2nd part of duodenum"]]],
+    ["digland", "dig", "Landmarks", [["Gallbladder fundus", "9th right costal cartilage, midclavicular line (MCL)"], ["3rd part of duodenum", "Crosses aorta, inferior vena cava (IVC), spine"], ["Esophagus middle constriction", "Aortic arch + left main bronchus"], ["Stomach bed", "DSK PTS"]]],
+    ["pleura", "res", "Pleural collections", [["Pneumothorax", "Air"], ["Hydrothorax", "Fluid"], ["Hemothorax", "Blood"], ["9th intercostal space (ICS) mid-axillary", "Costodiaphragmatic recess"]]],
     ["lungs", "res", "Lungs & airway", [["Right lung", "3 lobes, 2 fissures"], ["Left lung", "2 lobes, lingula"], ["Right main bronchus", "Shorter, wider, vertical"], ["Carina", "Sternal angle, T4–T5"], ["Visceral pleura", "On the lung surface"]]],
-    ["csf", "neu", "CSF route", [["Choroid plexus", "Makes CSF"], ["Interventricular foramen", "Lateral → 3rd ventricle"], ["Cerebral aqueduct", "3rd → 4th ventricle"], ["Luschka + Magendie", "4th → subarachnoid space"], ["Blocked flow", "Hydrocephalus"]]],
+    ["csf", "neu", "Cerebrospinal fluid (CSF) route", [["Choroid plexus", "Makes cerebrospinal fluid (CSF)"], ["Interventricular foramen", "Lateral → 3rd ventricle"], ["Cerebral aqueduct", "3rd → 4th ventricle"], ["Luschka + Magendie", "4th → subarachnoid space"], ["Blocked flow", "Hydrocephalus"]]],
     ["stem", "neu", "Brainstem & cord", [["Midbrain", "Cerebral peduncles, colliculi"], ["Pons", "Anterior bulge"], ["Medulla", "Pyramids, olives"], ["Conus medullaris", "L1–L2"], ["Lumbar puncture", "L3–L4"]]],
-    ["rami", "neu", "Spinal nerve parts", [["Posterior ramus", "Intrinsic back muscles"], ["Anterior ramus", "Front of trunk, limbs"], ["Dorsal root", "Purely sensory"], ["Central canal", "CSF channel in the cord"]]],
+    ["rami", "neu", "Spinal nerve parts", [["Posterior ramus", "Intrinsic back muscles"], ["Anterior ramus", "Front of trunk, limbs"], ["Dorsal root", "Purely sensory"], ["Central canal", "Cerebrospinal fluid (CSF) channel in the cord"]]],
     ["adrenal", "end", "Adrenal zones", [["Zona glomerulosa", "Aldosterone (salt)"], ["Zona fasciculata", "Cortisol (sugar)"], ["Zona reticularis", "Androgens (sex)"], ["Medulla", "Epinephrine"]]],
-    ["pit", "end", "Pituitary", [["Posterior lobe", "ADH, oxytocin"], ["Nervous link", "Hypothalamo-hypophyseal tract"], ["Anterior lobe", "Glandular tissue"], ["Sits in", "Sella turcica"], ["Above it", "Optic chiasm"]]],
-    ["disorders", "end", "Disorders", [["GH excess before plates close", "Gigantism"], ["GH excess in an adult", "Acromegaly"], ["Excess ACTH", "Cushing disease"], ["Parathyroids removed", "Low Ca²⁺, tetany"], ["Fluid in tunica vaginalis", "Hydrocele"]]],
-    ["hormones", "end", "Hormone jobs", [["Calcitonin", "Lowers blood Ca²⁺"], ["PTH", "Raises blood Ca²⁺"], ["Insulin", "Lowers blood glucose"], ["ADH", "Water reabsorption"]]]
+    ["pit", "end", "Pituitary", [["Posterior lobe", "Antidiuretic hormone (ADH), oxytocin"], ["Nervous link", "Hypothalamo-hypophyseal tract"], ["Anterior lobe", "Glandular tissue"], ["Sits in", "Sella turcica"], ["Above it", "Optic chiasm"]]],
+    ["disorders", "end", "Disorders", [["Growth hormone (GH) excess before plates close", "Gigantism"], ["Growth hormone (GH) excess in an adult", "Acromegaly"], ["Excess adrenocorticotropic hormone (ACTH)", "Cushing disease"], ["Parathyroids removed", "Low Ca²⁺, tetany"], ["Fluid in tunica vaginalis", "Hydrocele"]]],
+    ["hormones", "end", "Hormone jobs", [["Calcitonin", "Lowers blood Ca²⁺"], ["Parathyroid hormone (PTH)", "Raises blood Ca²⁺"], ["Insulin", "Lowers blood glucose"], ["Antidiuretic hormone (ADH)", "Water reabsorption"]]]
   ];
   // Rib & vertebral levels: [id, lecture, question, default prefix, need[], allowed[], shown answer]
   const RIBS = [
@@ -118,7 +118,7 @@
     ["kid", "uri", "Kidneys extend between which vertebrae?", "t", ["t12", "l3"], ["t12", "l3"], "T12–L3"],
     ["kribs", "uri", "Which two ribs lie behind the kidneys?", "", ["11", "12"], ["11", "12"], "Ribs 11 and 12"],
     ["gb", "dig", "Gallbladder fundus at the midclavicular line: which right costal cartilage?", "", ["9"], ["9"], "9th right costal cartilage"],
-    ["mitral", "car", "Mitral valve is best heard at the apex: which left intercostal space (MCL)?", "", ["5"], ["5"], "5th left ICS, midclavicular line"],
+    ["mitral", "car", "Mitral valve is best heard at the apex: which left intercostal space (midclavicular line, MCL)?", "", ["5"], ["5"], "5th left intercostal space (ICS), midclavicular line"],
     ["conus", "neu", "Conus medullaris (end of the cord): which vertebral level?", "l", ["l1", "l2"], ["l1", "l2"], "L1–L2"],
     ["lp", "neu", "Lumbar puncture needle goes between which vertebrae?", "l", ["l3", "l4"], ["l3", "l4"], "L3–L4"],
     ["crest", "neu", "A line across the iliac crests marks which vertebra?", "l", ["l4"], ["l4"], "L4"]
@@ -127,25 +127,25 @@
   const TRICKY = [
     ["tal", "mus", "Tendon · aponeurosis · ligament", ["Tendon", "Aponeurosis", "Ligament"], [["Cord-like collagen band from muscle to bone", "Tendon"], ["Broad flat sheet that attaches a flat muscle", "Aponeurosis"], ["Joins bone to bone", "Ligament"]]],
     ["ce", "mus", "Isometric · concentric · eccentric", ["Isometric", "Concentric", "Eccentric"], [["Lowering the suitcase to the ground", "Eccentric"], ["Lifting the suitcase off the floor", "Concentric"], ["Suitcase too heavy to move", "Isometric"], ["Muscle lengthens under tension", "Eccentric"], ["Muscle shortens", "Concentric"]]],
-    ["mt", "car", "Mitral · tricuspid", ["Mitral", "Tricuspid"], [["Between left atrium and left ventricle", "Mitral"], ["Between right atrium and right ventricle", "Tricuspid"], ["Also called bicuspid", "Mitral"], ["Best heard at the apex (5th left ICS, MCL)", "Mitral"]]],
+    ["mt", "car", "Mitral · tricuspid", ["Mitral", "Tricuspid"], [["Between left atrium and left ventricle", "Mitral"], ["Between right atrium and right ventricle", "Tricuspid"], ["Also called bicuspid", "Mitral"], ["Best heard at the apex (5th left intercostal space (ICS), midclavicular line (MCL))", "Mitral"]]],
     ["peri", "car", "Visceral · parietal serous pericardium", ["Visceral serous", "Parietal serous", "Fibrous"], [["Lies on the heart surface", "Visceral serous"], ["Lines the inside of the fibrous sac", "Parietal serous"], ["Tough outermost layer", "Fibrous"]]],
-    ["border", "car", "Right atrium · left ventricle on CXR", ["Right atrium", "Left ventricle"], [["Right heart border", "Right atrium"], ["Left heart border", "Left ventricle"], ["Apex", "Left ventricle"], ["First chamber an arm-vein drug reaches", "Right atrium"]]],
+    ["border", "car", "Right atrium · left ventricle on chest X-ray (CXR)", ["Right atrium", "Left ventricle"], [["Right heart border", "Right atrium"], ["Left heart border", "Left ventricle"], ["Apex", "Left ventricle"], ["First chamber an arm-vein drug reaches", "Right atrium"]]],
     ["calyx", "uri", "Minor · major calyx", ["Minor calyx", "Major calyx"], [["Receives urine from a renal papilla", "Minor calyx"], ["Empties into the renal pelvis", "Major calyx"]]],
     ["rlk", "uri", "Right · left kidney", ["Right kidney", "Left kidney"], [["Sits lower", "Right kidney"], ["Liver lies in front of it", "Right kidney"], ["Stomach and spleen lie in front of it", "Left kidney"], ["Its renal vein receives the testicular vein", "Left kidney"]]],
     ["ji", "dig", "Jejunum · ileum", ["Jejunum", "Ileum"], [["~40% of the small intestine", "Jejunum"], ["Final and longest part (~60%)", "Ileum"], ["Most Peyer's patches", "Ileum"], ["Feathery plicae on barium", "Jejunum"], ["Lies in the upper pelvis", "Ileum"]]],
     ["colon", "dig", "Haustra · teniae coli · epiploic appendages", ["Haustra", "Teniae coli", "Epiploic appendages"], [["Sacculations of the colon wall", "Haustra"], ["Three longitudinal muscle bands", "Teniae coli"], ["Fat-filled pouches on the outer surface", "Epiploic appendages"]]],
-    ["sl", "dig", "Small · large intestine", ["Small intestine", "Large intestine"], [["Has haustra on contrast films", "Large intestine"], ["Plicae circulares, no haustra", "Small intestine"], ["Supplied by SMA + IMA", "Large intestine"], ["Supplied by celiac + SMA", "Small intestine"]]],
-    ["pleura", "res", "Visceral · parietal pleura", ["Visceral pleura", "Parietal pleura"], [["Adheres to the lung, dips into fissures", "Visceral pleura"], ["Costal, cervical, diaphragmatic, mediastinal parts", "Parietal pleura"], ["Covers the diaphragmatic surface of the lung", "Visceral pleura"], ["Reflection lines: rib 8 MCL, rib 10 MAL, T12", "Parietal pleura"]]],
+    ["sl", "dig", "Small · large intestine", ["Small intestine", "Large intestine"], [["Has haustra on contrast films", "Large intestine"], ["Plicae circulares, no haustra", "Small intestine"], ["Supplied by superior mesenteric artery (SMA) + inferior mesenteric artery (IMA)", "Large intestine"], ["Supplied by celiac + superior mesenteric artery (SMA)", "Small intestine"]]],
+    ["pleura", "res", "Visceral · parietal pleura", ["Visceral pleura", "Parietal pleura"], [["Adheres to the lung, dips into fissures", "Visceral pleura"], ["Costal, cervical, diaphragmatic, mediastinal parts", "Parietal pleura"], ["Covers the diaphragmatic surface of the lung", "Visceral pleura"], ["Reflection lines: rib 8 midclavicular line (MCL), rib 10 mid-axillary line (MAL), T12", "Parietal pleura"]]],
     ["rll", "res", "Right · left lung", ["Right lung", "Left lung"], [["3 lobes, 2 fissures", "Right lung"], ["Lingula and cardiac notch", "Left lung"], ["Horizontal fissure", "Right lung"], ["Aortic arch on its medial surface", "Left lung"]]],
     ["bron", "res", "Right · left main bronchus", ["Right main bronchus", "Left main bronchus"], [["Shorter, wider, more vertical", "Right main bronchus"], ["Where an aspirated object usually lodges", "Right main bronchus"], ["Longer and more horizontal", "Left main bronchus"]]],
     ["drpr", "neu", "Dorsal root · posterior ramus · anterior ramus", ["Dorsal root", "Posterior ramus", "Anterior ramus"], [["Purely sensory, carries the ganglion", "Dorsal root"], ["Intrinsic back muscles + skin of the back", "Posterior ramus"], ["Front and side of the trunk, the limbs", "Anterior ramus"]]],
-    ["canal", "neu", "Aqueduct · interventricular foramen · central canal", ["Cerebral aqueduct", "Interventricular foramen", "Central canal"], [["3rd → 4th ventricle", "Cerebral aqueduct"], ["Lateral → 3rd ventricle", "Interventricular foramen"], ["CSF channel inside the spinal cord", "Central canal"]]],
+    ["canal", "neu", "Aqueduct · interventricular foramen · central canal", ["Cerebral aqueduct", "Interventricular foramen", "Central canal"], [["3rd → 4th ventricle", "Cerebral aqueduct"], ["Lateral → 3rd ventricle", "Interventricular foramen"], ["Cerebrospinal fluid (CSF) channel inside the spinal cord", "Central canal"]]],
     ["conus", "neu", "Conus medullaris · filum terminale", ["Conus medullaris", "Filum terminale"], [["Tapered end of the cord at L1–L2", "Conus medullaris"], ["Anchors the cord below", "Filum terminale"]]],
     ["cc", "neu", "Genu · splenium", ["Genu", "Splenium"], [["Anterior bend of the corpus callosum", "Genu"], ["Thick posterior end of the corpus callosum", "Splenium"]]],
-    ["ga", "end", "Gigantism · acromegaly", ["Gigantism", "Acromegaly"], [["Excess GH before the growth plates close", "Gigantism"], ["Excess GH in an adult: hands, jaw, feet enlarge", "Acromegaly"]]],
-    ["ca", "end", "Cushing · Addison", ["Cushing disease", "Addison disease"], [["Too much cortisol (excess ACTH)", "Cushing disease"], ["Too little cortisol", "Addison disease"]]],
-    ["hyp", "end", "Adenohypophysis · neurohypophysis", ["Adenohypophysis", "Neurohypophysis"], [["Glandular tissue (anterior lobe)", "Adenohypophysis"], ["Nerve tissue; releases ADH and oxytocin", "Neurohypophysis"], ["Linked by the hypothalamo-hypophyseal tract", "Neurohypophysis"], ["Makes GH, ACTH, TSH, prolactin", "Adenohypophysis"]]],
-    ["cpth", "end", "Calcitonin · PTH", ["Calcitonin", "PTH"], [["Lowers blood Ca²⁺", "Calcitonin"], ["Raises blood Ca²⁺", "PTH"], ["Lost after the parathyroids are removed → tetany", "PTH"], ["Made by the thyroid", "Calcitonin"]]],
+    ["ga", "end", "Gigantism · acromegaly", ["Gigantism", "Acromegaly"], [["Excess growth hormone (GH) before the growth plates close", "Gigantism"], ["Excess growth hormone (GH) in an adult: hands, jaw, feet enlarge", "Acromegaly"]]],
+    ["ca", "end", "Cushing · Addison", ["Cushing disease", "Addison disease"], [["Too much cortisol (excess adrenocorticotropic hormone (ACTH))", "Cushing disease"], ["Too little cortisol", "Addison disease"]]],
+    ["hyp", "end", "Adenohypophysis · neurohypophysis", ["Adenohypophysis", "Neurohypophysis"], [["Glandular tissue (anterior lobe)", "Adenohypophysis"], ["Nerve tissue; releases antidiuretic hormone (ADH) and oxytocin", "Neurohypophysis"], ["Linked by the hypothalamo-hypophyseal tract", "Neurohypophysis"], ["Makes growth hormone (GH), adrenocorticotropic hormone (ACTH), thyroid-stimulating hormone (TSH), prolactin", "Adenohypophysis"]]],
+    ["cpth", "end", "Calcitonin · Parathyroid hormone (PTH)", ["Calcitonin", "Parathyroid hormone (PTH)"], [["Lowers blood Ca²⁺", "Calcitonin"], ["Raises blood Ca²⁺", "Parathyroid hormone (PTH)"], ["Lost after the parathyroids are removed → tetany", "Parathyroid hormone (PTH)"], ["Made by the thyroid", "Calcitonin"]]],
     ["zone", "end", "Glomerulosa · fasciculata · reticularis", ["Glomerulosa", "Fasciculata", "Reticularis"], [["Aldosterone (salt)", "Glomerulosa"], ["Cortisol (sugar)", "Fasciculata"], ["Androgens (sex)", "Reticularis"], ["Outermost cortical zone", "Glomerulosa"]]],
     ["tun", "end", "Tunica vaginalis · tunica albuginea", ["Tunica vaginalis", "Tunica albuginea"], [["Fluid here = hydrocele", "Tunica vaginalis"], ["Fibrous capsule that sends in septa", "Tunica albuginea"]]],
     ["hh", "end", "Hydrocele · hematocele", ["Hydrocele", "Hematocele"], [["Glows when a light is shone through", "Hydrocele"], ["Blood around the testis", "Hematocele"]]]
@@ -160,7 +160,8 @@
   }));
   FILM3D.forEach(([lec, film, hot, org, ok]) => { const f = M.Imaging && M.Imaging.FILMS[film]; if (f && f.hot.some((h) => h[0] === hot) && O[org]) ITEMS["fm:" + film + ":" + hot] = { mode: "film", lec, film, hot, org, ok }; });
   PAIRS.forEach(([id, lec, title, pairs]) => (ITEMS["pr:" + id] = { mode: "pairs", lec, title, pairs }));
-  RIBS.forEach(([id, lec, q, pre, need, allow, show]) => (ITEMS["rb:" + id] = { mode: "ribs", lec, q, pre, need, allow, show }));
+  const RIB3D = { lmcl: "rlung", lmal: "rlung", lpos: "rlung", pmcl: "rlung", pmal: "rlung", ppos: "rlung", carina: "trachea", kid: "rkidney", kribs: "rkidney", gb: "gallbladder", mitral: "heart", conus: "spinalcord", lp: "spinalcord", crest: "spinalcord" };
+  RIBS.forEach(([id, lec, q, pre, need, allow, show]) => (ITEMS["rb:" + id] = { mode: "ribs", lec, q, pre, need, allow, show, org: RIB3D[id], via3d: true }));
   TRICKY.forEach(([id, lec, title, opts, clues]) => clues.forEach((c, i) => (ITEMS["tp:" + id + ":" + i] = { mode: "tricky", lec, title, opts, clue: c[0], ans: c[1] })));
 
   const MODES = [["mixed", "Mixed"], ["name", "Name it"], ["nb", "Neighbors"], ["film", "Film → 3D"], ["pairs", "Match pairs"], ["ribs", "Rib levels"], ["tricky", "Tricky pairs"], ["weak", "⟳ Weak spots"]];
@@ -256,7 +257,7 @@
   }
   const nameOf = (sid) => (S[sid] ? S[sid].name : sid);
   const xlinks = (it) => { const sys = it.lec, org = it.org; const L = [];
-    if (org) L.push(`<button class="linkish" data-m3d="${org}">🧊 ${esc(short(org))} in 3D</button>`);
+    if (org) L.push(`<button class="linkish" data-m3d="${org}">🧊 ${it.via3d ? "See the markers in 3D" : esc(short(org)) + " in 3D"}</button>`);
     const film = org && M.Links.filmFor && M.Links.filmFor(org); if (film && it.mode !== "film") L.push(`<button class="linkish" data-mfilm="${film[0]}:${film[1]}">🩻 On film</button>`);
     L.push(`<button class="linkish" data-msum="${sys}" data-mtext="${esc(it.title || it.q || it.clue || (org ? short(org) : "") + " " + (it.dir || "") + " " + (it.sid ? nameOf(it.sid) : ""))}">📄 Summary line</button>`);
     return `<div class="mx-links">${L.join("")}</div>`; };
@@ -288,7 +289,7 @@
     return [...new Set(out)];
   }
   const ribTip = (it) => (it.lec === "res" && /edge/.test(it.q) ? `<p class="muted sm">2-rib rule: lung 6 · 8 · T10, pleura two lower: 8 · 10 · T12.</p>` : "");
-  function tipFor(sid) { const t = { ra_mark: "Right border on CXR = right atrium.", lv_mark: "Left border + apex = left ventricle.", trunks: "Celiac · SMA · IMA are the only 3 gut trunks you need.", ribs1112: "Ribs 11 & 12 lie behind both kidneys.", pelvis: "Iliac crest = L4: lumbar puncture at L3–L4.", cauda: "Cord ends at L1–L2 (conus); below it the cauda equina.", parathyroids: "On the POSTERIOR thyroid; removal → low Ca²⁺, tetany.", rhilum: "Hilum: vein, artery, pelvis (front to back).", pubis: "Directly ANTERIOR to the bladder.", sella: "Pituitary sits in it, under the optic chiasm." }[sid]; return t ? `<p class="muted sm">${esc(t)}</p>` : ""; }
+  function tipFor(sid) { const t = { ra_mark: "Right border on chest X-ray (CXR) = right atrium.", lv_mark: "Left border + apex = left ventricle.", trunks: "Celiac · Superior mesenteric artery (SMA) · Inferior mesenteric artery (IMA) are the only 3 gut trunks you need.", ribs1112: "Ribs 11 & 12 lie behind both kidneys.", pelvis: "Iliac crest = L4: lumbar puncture at L3–L4.", cauda: "Cord ends at L1–L2 (conus); below it the cauda equina.", parathyroids: "On the POSTERIOR thyroid; removal → low Ca²⁺, tetany.", rhilum: "Hilum: vein, artery, pelvis (front to back).", pubis: "Directly ANTERIOR to the bladder.", sella: "Pituitary sits in it, under the optic chiasm." }[sid]; return t ? `<p class="muted sm">${esc(t)}</p>` : ""; }
   function filmPick(sid, all) {
     const it = ITEMS[st.cur]; if (!it || it.mode !== "film" || st.done || !sid) return;
     // a tap "through" one see-through layer still counts (e.g. the liver behind the diaphragm)
@@ -337,7 +338,7 @@
       }
       else if (b.dataset.pl != null && !b.disabled) { const P = st.pairs; if (!P) return; $("mix-card").querySelectorAll(".mx-card.sel").forEach((x) => x.classList.remove("sel")); P.left = b.dataset.pl; b.classList.add("sel"); }
       else if (b.dataset.pr != null) { const P = st.pairs; if (P && P.left != null) pairTry(P.left, b.dataset.pr); }
-      else if (b.dataset.m3d) M.Body3D.open(b.dataset.m3d);
+      else if (b.dataset.m3d) { M.Body3D.open(b.dataset.m3d); const it = ITEMS[st.cur]; if (it && it.via3d) { const t = setInterval(() => { if (M.Body3D.ribs(true) !== false) clearInterval(t); }, 150); setTimeout(() => clearInterval(t), 4000); } }
       else if (b.dataset.mfilm) { const [f, h] = b.dataset.mfilm.split(":"); location.hash = "#imaging"; setTimeout(() => M.Imaging.open(f, h), 30); }
       else if (b.dataset.msum) M.Summary.open(b.dataset.msum, b.dataset.mtext || "");
     });
