@@ -299,7 +299,8 @@
     ["You walk down stairs, controlling each step as the working muscles lengthen.", "Eccentric"],
     ["You hold a plank position without moving.", "Isometric"]
   ];
-  function armSVG() {
+  function armSVG(opt) {
+    opt = opt || {};
     const S = [110, 34], E = [110, 142], Lf = 108, a = (mu.ang * Math.PI) / 180;
     const u = [Math.sin(a), Math.cos(a)], n = [Math.cos(a), -Math.sin(a)]; // forearm axis, anterior normal
     const P = (o, du, dn) => [o[0] + u[0] * du + n[0] * dn, o[1] + u[1] * du + n[1] * dn];
@@ -325,6 +326,7 @@
       <defs>
         <linearGradient id="muBelly" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fb7185" stop-opacity="${sat}"/><stop offset="1" stop-color="#be123c" stop-opacity="${Math.min(1, sat + 0.15)}"/></linearGradient>
         <marker id="arF" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="3.6" markerHeight="3.6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10Z" fill="#fbbf24"/></marker>
+        <marker id="arQ" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10Z" fill="#fde047"/></marker>
         <marker id="arG" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="3.6" markerHeight="3.6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10Z" fill="#38bdf8"/></marker>
       </defs>
       <line x1="0" x2="420" y1="${floorY}" y2="${floorY}" stroke="#64748b" stroke-width="3"/>
@@ -344,7 +346,8 @@
       <rect x="${(cx - 45).toFixed(1)}" y="${caseTop}" width="90" height="60" rx="8" fill="#b45309"/><rect x="${(cx - 15).toFixed(1)}" y="${caseTop - 8}" width="30" height="10" rx="4" fill="none" stroke="#e2e8f0" stroke-width="3"/>
       <text x="${cx.toFixed(1)}" y="${caseTop + 22}" text-anchor="middle" font-size="12" font-weight="800" fill="#fff" font-family="Inter,sans-serif">${mu.heavy ? "TOO HEAVY" : "SUITCASE"}</text>
       <line x1="${(cx + 52).toFixed(1)}" y1="${gy}" x2="${(cx + 52).toFixed(1)}" y2="${gy + gl}" stroke="#38bdf8" stroke-width="4" marker-end="url(#arG)"/></g>
-      <g font-family="Inter,sans-serif" font-size="11" font-weight="700">
+      ${opt.blind ? `<g class="tq">${[[O, T1], [T2, I]].map(([A, B], k) => { const mx = (A[0] + B[0]) / 2, my = (A[1] + B[1]) / 2, tx = mx + (k ? 70 : 64), ty = my + (k ? 26 : -18); return `<line x1="${A[0].toFixed(1)}" y1="${A[1].toFixed(1)}" x2="${B[0].toFixed(1)}" y2="${B[1].toFixed(1)}" stroke="#fde047" stroke-width="6" stroke-linecap="round" opacity=".9"/><line x1="${tx.toFixed(1)}" y1="${ty.toFixed(1)}" x2="${(mx + 7).toFixed(1)}" y2="${my.toFixed(1)}" stroke="#fde047" stroke-width="3" marker-end="url(#arQ)"/>`; }).join("")}</g>` : ""}
+      <g font-family="Inter,sans-serif" font-size="11" font-weight="700" ${opt.blind ? 'display="none"' : ""}>
         <g transform="translate(300,42)"><rect width="112" height="44" rx="8" fill="#0f172a" opacity=".85"/><line x1="10" y1="15" x2="30" y2="15" stroke="#fbbf24" stroke-width="4" marker-end="url(#arF)"/><text x="36" y="19" fill="#fbbf24">Muscle force</text><line x1="10" y1="33" x2="30" y2="33" stroke="#38bdf8" stroke-width="4" marker-end="url(#arG)"/><text x="36" y="37" fill="#38bdf8">Gravity (load)</text></g>
         <text x="${(C(0.5, bw * 1.6)[0] + 6).toFixed(1)}" y="${C(0.5, bw * 1.6)[1].toFixed(1)}" fill="#fda4af">muscle belly</text>
         <text x="${(O[0] + 10).toFixed(1)}" y="${O[1] - 2}" fill="#e2e8f0" font-size="10">tendon</text>
@@ -516,5 +519,12 @@
     $("drill-card").addEventListener("click", drillClick);
     renderDrill();
   }
-  M.Labs = { init: initLabs }; M.Drill = { init: initDrill };
+  // Unlabeled elbow diagram for image-based bank questions (tendons highlighted, no names)
+  function tendonFig() {
+    const keep = { ang: mu.ang, len: mu.len, tension: mu.tension, type: mu.type, heavy: mu.heavy };
+    Object.assign(mu, { ang: 55, len: 92, tension: 0, type: "Relaxed", heavy: false });
+    const svg = armSVG({ blind: true }).replace('aria-label="Anatomical elbow model lifting a suitcase"', 'aria-label="Unlabeled diagram: a muscle crossing the elbow joint, attached to two bones"');
+    Object.assign(mu, keep); return svg;
+  }
+  M.Labs = { init: initLabs, tendonFig }; M.Drill = { init: initDrill };
 })();

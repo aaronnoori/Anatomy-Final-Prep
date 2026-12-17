@@ -419,12 +419,29 @@
   function colon(_s, pt) {
     const pts = pt.pts, N = 34, R = pt.rad || 0.15;
     const band = (a) => g2(Math.sin((a - 0.3) * 1.5), 0.16); // 3 teniae coli (one every 120°)
-    return vtube(pts, (t, a) => {
+    const tubeG = vtube(pts, (t, a) => {
       const sac = 0.84 + 0.22 * Math.pow(Math.abs(Math.sin(t * N * Math.PI)), 0.6);
       const taper = t > 0.82 ? 1 - 0.25 * sstep(0.82, 1, t) : 1; // sigmoid/rectum narrower, fewer haustra
       if (t > 0.86) return R * taper;
       const b = band(a); return R * taper * (sac * (1 - b) + 0.98 * b); // haustra bulge between flat longitudinal bands
     }, 300, 24, (t, a) => { const b = t > 0.86 ? 0 : band(a); return [1 + 0.5 * b, 1 + 0.45 * b, 1 + 0.4 * b]; });
+    // Epiploic (omental) appendages: small fat-filled peritoneal pouches hanging off the colon along a tenia
+    const curve = tubeG.parameters.path, segs = tubeG.parameters.tubularSegments, FATC = [1.18, 2.5, 0.42];
+    const apps = [], K = 26;
+    for (let k = 0; k <= K; k++) {
+      const t = 0.05 + 0.78 * (k / K), i = Math.round(t * segs), P = curve.getPointAt(t);
+      const a = 0.3 + (2 * Math.PI) / 3 + (k % 2 ? 0.42 : -0.42); // two rows either side of the free tenia
+      const dir = tubeG.normals[i].clone().multiplyScalar(-Math.cos(a)).add(tubeG.binormals[i].clone().multiplyScalar(Math.sin(a))).normalize();
+      const e1 = tubeG.tangents[i].clone().normalize(), e2 = V().crossVectors(dir, e1).normalize();
+      const len = 0.075 + 0.03 * Math.abs(Math.sin(k * 2.3)), base = P.clone().addScaledVector(dir, R * 0.9);
+      const g = deformSphere(10, 8, (d, o) => {
+        const u = (d.y + 1) / 2, w = 0.034 * (0.45 + 0.75 * u); // teardrop: narrow stalk, plump free end
+        o.copy(base).addScaledVector(dir, u * len * 1.6).addScaledVector(e1, d.x * w).addScaledVector(e2, d.z * w).addScaledVector(V(0, -1, 0), u * u * 0.025);
+      });
+      const n = g.attributes.position.count, cc = new Float32Array(n * 3); for (let j = 0; j < n; j++) cc.set(FATC, j * 3);
+      g.setAttribute("color", new THREE.BufferAttribute(cc, 3)); apps.push(g);
+    }
+    return merge([tubeG, ...apps]);
   }
 
   // Urinary bladder: rounded pyramid, flat-ish superior surface
@@ -534,6 +551,86 @@
     });
     return merge(out);
   }
+  /* ================= VERTEBRAL COLUMN, SPINAL CORD & CAUDA EQUINA ================= */
+  // Levels match anatomy.js (1 unit ≈ 8 cm): C1 y=15.0 … T1 13.9 … T12 10.82, L1 10.45 … L5 8.97
+  const VLV = {}; for (let i = 1; i <= 7; i++) VLV["C" + i] = 15.0 - (i - 1) * 0.15; for (let i = 1; i <= 12; i++) VLV["T" + i] = 13.9 - (i - 1) * 0.28; for (let i = 1; i <= 5; i++) VLV["L" + i] = 10.45 - (i - 1) * 0.37;
+  const CANAL = [[0, 15.2, -0.3], [0, 14.5, -0.38], [0, 13.6, -0.62], [0, 12.2, -0.9], [0, 11.0, -0.9], [0, 10.27, -0.72], [0, 9.3, -0.72], [0, 8.3, -0.7], [0, 7.6, -0.6]];
+  let canalCurve = null;
+  function canalAt(y) { // point on the vertebral canal (= spinal cord / cauda path) at height y
+    if (!canalCurve) { const c = new THREE.CatmullRomCurve3(CANAL.map((a) => V(...a)), false, "centripetal"); canalCurve = c.getSpacedPoints(400); }
+    let best = canalCurve[0], bd = 9; for (const p of canalCurve) { const d = Math.abs(p.y - y); if (d < bd) { bd = d; best = p; } } return best.clone();
+  }
+  const BONE = lin([0.93, 0.89, 0.8]), DISC = lin([0.7, 0.8, 0.94]), BONE2 = lin([0.86, 0.81, 0.7]);
+  function vbody(r, h, c, colr) { // vertebral body: slightly waisted cylinder, wider than deep, flattened posteriorly (canal side)
+    const prof = [], n = 8; for (let i = 0; i <= n; i++) { const t = i / n, y = -h / 2 + h * t; prof.push(new THREE.Vector2(r * (1 - 0.08 * Math.sin(t * Math.PI)), y)); }
+    prof.unshift(new THREE.Vector2(0.001, -h / 2)); prof.push(new THREE.Vector2(0.001, h / 2));
+    const g = new THREE.LatheGeometry(prof, lod(22, 10)), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) { let x = p.getX(i), z = p.getZ(i); x *= 1.22; if (z < 0) z *= 0.7; p.setXYZ(i, x, p.getY(i), z); }
+    g.computeVertexNormals(); g.translate(c.x, c.y, c.z);
+    // compact-bone rims (ring apophyses) brighter than the spongy waist
+    const n2 = p.count, ca = new Float32Array(n2 * 3);
+    for (let i = 0; i < n2; i++) { const t = Math.abs(p.getY(i) - c.y) / (h / 2), k = 0.82 + 0.22 * Math.pow(t, 4); ca.set(colr.map((v) => Math.min(1, v * k)), i * 3); }
+    g.setAttribute("color", new THREE.BufferAttribute(ca, 3)); return g;
+  }
+  function vertebrae() {
+    const out = [], keys = Object.keys(VLV);
+    keys.forEach((k, i) => {
+      const reg = k[0], y = VLV[k], n = +k.slice(1);
+      const cn = canalAt(y), off = reg === "C" ? 0.2 : 0.3;
+      const r = reg === "C" ? 0.1 : reg === "T" ? 0.12 + 0.03 * (n / 12) : 0.17 + 0.02 * (n / 5); // bodies enlarge downward (weight bearing)
+      const step = reg === "C" ? 0.15 : reg === "T" ? 0.28 : 0.37, h = step * (reg === "L" ? 0.68 : 0.64);
+      const bc = V(0, y, cn.z + off);
+      out.push(vbody(r, h, bc, BONE));
+      // intervertebral disc below this body (not below L5: sacrum handled separately)
+      if (i < keys.length - 1) { // intervertebral disc fills the gap down to the next body
+        const kn = keys[i + 1], rn = kn[0], stn = rn === "C" ? 0.15 : rn === "T" ? 0.28 : 0.37, hn = stn * (rn === "L" ? 0.68 : 0.64);
+        const top = y - h / 2, bot = VLV[kn] + hn / 2, dy = (top + bot) / 2, dh = Math.max(0.015, top - bot - 0.008);
+        out.push(vbody(r * 0.97, dh, V(0, dy, canalAt(dy).z + off), DISC));
+      }
+      // vertebral arch (pedicles + laminae) around the canal, open toward the body
+      const Rc = reg === "C" ? 0.085 : reg === "T" ? 0.09 : 0.1, th = reg === "L" ? 0.038 : 0.032;
+      const arch = new THREE.TorusGeometry(Rc, th, lod(6, 4), lod(22, 10), Math.PI * 2 * 0.8); arch.rotateZ(Math.PI / 2 + Math.PI * 0.2); arch.rotateX(Math.PI / 2); arch.scale(1.15, 1, 1); arch.translate(cn.x, y, cn.z); out.push(col3(arch, BONE2));
+      const backZ = bc.z - r * 0.7;
+      [-1, 1].forEach((sg) => out.push(col3(tube([V(sg * Rc * 0.85, y, cn.z + Rc * 0.55), V(sg * Rc * 0.95, y, (cn.z + backZ) / 2 + 0.02), V(sg * Rc * 0.8, y, backZ + 0.01)], th, th, 4, 6), BONE2))); // pedicles
+      // spinous process: long & sloping (thoracic), short & horizontal (lumbar), small (cervical) — C7 = vertebra prominens
+      const sp0 = V(0, y, cn.z - Rc * 0.95);
+      const spv = reg === "T" ? V(0, -0.2, -0.2) : reg === "L" ? V(0, -0.03, -0.22) : k === "C7" ? V(0, -0.06, -0.22) : V(0, -0.03, -0.11);
+      out.push(col3(tube([sp0, sp0.clone().addScaledVector(spv, 0.55), sp0.clone().add(spv)], reg === "L" ? 0.04 : 0.026, reg === "L" ? 0.034 : 0.016, 6, 6), BONE2));
+      // transverse processes
+      const tpv = reg === "T" ? V(0.22, 0.02, -0.06) : reg === "L" ? V(0.26, 0, 0.03) : V(0.14, 0, 0.04);
+      [-1, 1].forEach((sg) => { const t0 = V(sg * Rc, y, cn.z - Rc * 0.2); out.push(col3(tube([t0, t0.clone().add(V(sg * tpv.x * 0.5, tpv.y * 0.5, tpv.z * 0.5)), t0.clone().add(V(sg * tpv.x, tpv.y, tpv.z))], 0.022, 0.016, 5, 6), BONE2)); });
+    });
+    // sacrum: curved triangular wedge (concave anteriorly) with transverse ridges; coccyx tip
+    const ys = 8.74, ye = 7.74;
+    out.push(deformSphere(30, 26, (d, o) => {
+      const t = (1 - d.y) / 2, y = ys - (ys - ye) * t, cz = canalAt(Math.max(7.62, y)).z + 0.14 - 0.06 * Math.sin(t * Math.PI);
+      const w = 0.36 * (1 - t) + 0.07; o.set(d.x * w, y + d.y * 0.02, cz + d.z * 0.1 * (1 - 0.4 * t));
+    }, (d) => { const t = (1 - d.y) / 2, ridge = Math.pow(Math.abs(Math.sin(t * Math.PI * 4.5)), 12); return BONE.map((v) => v * (1 - 0.25 * ridge)); }));
+    const cx = canalAt(7.62); out.push(col3(tube([V(0, 7.74, cx.z + 0.1), V(0, 7.62, cx.z + 0.12), V(0, 7.52, cx.z + 0.2)], 0.05, 0.02, 8, 8), BONE2));
+    return merge(out);
+  }
+  function spinalcord() { // cervical & lumbar enlargements, conus medullaris at L1–L2, paired spinal nerve roots through the intervertebral foramina
+    const pts = CANAL.slice(0, 6).map((a) => V(...a)), cv = new THREE.CatmullRomCurve3(pts, false, "centripetal");
+    const cord = ctube(pts, (t) => { const y = cv.getPointAt(t).y; return 0.058 + 0.018 * g2(y - 14.35, 0.35) + 0.015 * g2(y - 10.75, 0.22) - 0.045 * sstep(10.55, 10.27, y) * 0 - 0.04 * sstep(0.9, 1, t); }, 90, 14);
+    const out = [cord], keys = Object.keys(VLV).filter((k) => VLV[k] > 10.4);
+    keys.forEach((k) => {
+      const reg = k[0], step = reg === "C" ? 0.15 : 0.28, y = VLV[k] - step / 2, c = canalAt(y);
+      [-1, 1].forEach((sg) => out.push(tube([V(sg * 0.05, y + 0.02, c.z), V(sg * 0.13, y - 0.01, c.z + 0.02), V(sg * 0.24, y - 0.05, c.z + 0.06)], 0.014, 0.011, 6, 5)));
+    });
+    return merge(out);
+  }
+  function cauda() { // nerve roots descending in the lumbar cistern, leaving at L1–S4; filum terminale in the midline
+    const out = [], top = canalAt(10.27), exits = [];
+    for (let i = 1; i <= 5; i++) exits.push(VLV["L" + i] - 0.18);
+    [8.6, 8.35, 8.1, 7.88].forEach((y) => exits.push(y));
+    exits.forEach((ye, i) => [-1, 1].forEach((sg) => {
+      const c = canalAt(ye), lane = 0.012 + 0.006 * i;
+      out.push(tube([top.clone().add(V(sg * 0.01, 0, 0)), V(sg * lane, (top.y + ye) / 2, canalAt((top.y + ye) / 2).z), V(sg * (lane + 0.02), ye + 0.05, c.z), V(sg * 0.22, ye - 0.04, c.z + 0.05)], 0.009, 0.008, 18, 5));
+    }));
+    out.push(tube(CANAL.slice(5).map((a) => V(...a)), 0.008, 0.006, 24, 5)); // filum terminale → coccyx
+    return merge(out);
+  }
+
   /* ================= AIRWAY: trachea with C-shaped cartilage rings, carina, main bronchi ================= */
   const CART = [0.9, 0.95, 0.97].map((v) => Math.pow(v, 2.2)), AIRW = [0.42, 0.78, 0.84].map((v) => Math.pow(v, 2.2)), TRL = [0.55, 0.62, 0.7].map((v) => Math.pow(v, 2.2));
   const col3 = (g, c) => { const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set(c, i * 3); g.setAttribute("color", new THREE.BufferAttribute(a, 3)); return g; };
@@ -586,5 +683,5 @@
     return merge([th, cr]);
   }
 
-  M.OrganGeo = { liverWithFalciform, trachea, heartPatch, aorta, pulmtrunk, svc, ivc, pulmveins, hiWall, hiChamber, hiValve, hiPap, hiSemi, brain, cerebellum, spleen, pancreas, thyroid, adrenal, prostate, testes, ovaries, larynx, heart, coronary, lung, bronchi, stomach, liver, gallbladder, kidney, renalhilum, colon, bladder, uterus, _util: { LOD, deformSphere, tube, merge, g2, heartFrame: { HC, HA, HF, HS, HR } } };
+  M.OrganGeo = { vertebrae, spinalcord, cauda, liverWithFalciform, trachea, heartPatch, aorta, pulmtrunk, svc, ivc, pulmveins, hiWall, hiChamber, hiValve, hiPap, hiSemi, brain, cerebellum, spleen, pancreas, thyroid, adrenal, prostate, testes, ovaries, larynx, heart, coronary, lung, bronchi, stomach, liver, gallbladder, kidney, renalhilum, colon, bladder, uterus, _util: { LOD, deformSphere, tube, merge, g2, heartFrame: { HC, HA, HF, HS, HR } } };
 })();

@@ -37,6 +37,7 @@
   const cache = {};
   function qOrgan(q) {
     if (q.id in cache) return cache[q.id];
+    if (q.h3 && M.ORGANS[q.h3]) return (cache[q.id] = q.h3);
     const stem = q.q.toLowerCase(), rest = (q.opts[q.ans] + " " + (q.exp || "")).toLowerCase();
     let best = null, bs = 0;
     Object.entries(KW).forEach(([k, w]) => { const sc = hits(stem, w) * 3 + hits(rest, w); if (sc > bs) { bs = sc; best = k; } });
@@ -44,10 +45,11 @@
   }
   function organQs(key) {
     const w = KW[key] || [];
-    const main = M.QUESTIONS.filter((q) => q.sys !== "mus" && (qOrgan(q) === key || hits(q.q.toLowerCase(), w) >= 2));
+    const ok = (q) => !(q.vis && !q.vis.o); // film/diagram questions need their picture, so they stay in the bank
+    const main = M.QUESTIONS.filter((q) => ok(q) && q.sys !== "mus" && (qOrgan(q) === key || hits(q.q.toLowerCase(), w) >= 2));
     if (main.length >= 4) return main;
     // sparse organ: add questions that mention it anywhere (stem, answer or explanation)
-    const more = M.QUESTIONS.filter((q) => q.sys !== "mus" && !main.includes(q) && hits((q.q + " " + q.opts.join(" ") + " " + (q.exp || "")).toLowerCase(), w) >= 2);
+    const more = M.QUESTIONS.filter((q) => ok(q) && q.sys !== "mus" && !main.includes(q) && hits((q.q + " " + q.opts.join(" ") + " " + (q.exp || "")).toLowerCase(), w) >= 2);
     return main.concat(more);
   }
   function lensFor(q, key) {
@@ -66,7 +68,7 @@
     if (key !== qc.key) { qc.key = key; qc.deck = shuffle(organQs(key)); qc.ok = 0; qc.n = 0; next(); }
     card.hidden = false; render();
   }
-  function next() { qc.cur = qc.deck.length ? qc.deck[qc.n % qc.deck.length] : null; qc.order = shuffle([0, 1, 2, 3, 4]); qc.pick = null; }
+  function next() { qc.cur = qc.deck.length ? qc.deck[qc.n % qc.deck.length] : null; qc.order = qc.cur && qc.cur.off ? [0, 1, 2, 3, 4] : shuffle([0, 1, 2, 3, 4]); qc.pick = null; }
   function render() {
     const card = $("qc-card"), q = qc.cur, org = M.ORGANS[qc.key];
     if (!q) { card.innerHTML = `<h3>Quick check</h3><p class="muted">No bank questions are tagged to ${esc(org.name)} yet.</p>`; return; }
@@ -87,4 +89,17 @@
     } else if (b.hasAttribute("data-qcnext")) { if (qc.pick === null) qc.n++; next(); render(); }
   });
   M.QuickCheck = { show };
+  // a normal film that shows each organ (Imaging Lab hot-region ids)
+  const FILM_FOR = { heart: ["cxr", "lborder"], trachea: ["cxr", "trachea"], esophagus: ["swallow", "eso"], rlung: ["cxr", "rlung"], llung: ["cxr", "llung"], diaphragm: ["cxr", "rdome"],
+    liver: ["ct", "liver"], gallbladder: ["ct", "gb"], stomach: ["gi", "stomach"], spleen: ["ct", "spleen"], pancreas: ["ct", "panc"], duodenum: ["gi", "duod"], rkidney: ["ivu", "rup"], lkidney: ["ivu", "lk"],
+    smallint: ["gi", "jej"], largeint: ["gi", "trans"], bladder: ["ivu", "bladder"], brain: ["mri", "cereb"], pituitary: ["mri", "pit"], spinalcord: ["mri", "cord"] };
+  M.Links.filmFor = (org) => { const f = FILM_FOR[org]; return f && M.Imaging && M.Imaging.FILMS[f[0]] && M.Imaging.FILMS[f[0]].hot.some((h) => h[0] === f[1]) ? f : null; };
+  // global handler for cross-link buttons (3D card, question reveal)
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-x-sum],[data-x-film],[data-x-mix],[data-x-q]"); if (!b) return;
+    if (b.dataset.xSum) M.Summary.open(b.dataset.xSum, b.dataset.xText || "");
+    else if (b.dataset.xFilm) { const [f, h] = b.dataset.xFilm.split(":"); location.hash = "#imaging"; setTimeout(() => M.Imaging.open(f, h), 30); }
+    else if (b.dataset.xMix) M.Mix.openOrgan(b.dataset.xMix);
+    else if (b.dataset.xQ) { location.hash = "#quiz"; setTimeout(() => M.Quiz.filterTo(b.dataset.xQ), 30); }
+  });
 })();

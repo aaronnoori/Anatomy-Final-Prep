@@ -1,7 +1,7 @@
 /* App shell: routing, theme, home dashboard, summary sheets */
 (function () {
   const M = window.MBS; const $ = (id) => document.getElementById(id);
-  const TABS = ["home", "body", "imaging", "labs", "drill", "quiz", "summary"];
+  const TABS = ["home", "body", "imaging", "labs", "mix", "drill", "quiz", "summary"];
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
   /* theme: dark by default, remembered */
@@ -25,6 +25,7 @@
     if (t === "imaging") M.Imaging.init();
     if (t === "labs") M.Labs.init();
     if (t === "drill") M.Drill.init();
+    if (t === "mix") M.Mix.init();
     if (t === "home") renderHome();
     try { localStorage.setItem("mbs5130.tab", t); } catch (e) {}
     window.scrollTo(0, 0);
@@ -36,8 +37,9 @@
     ["#body", "Body & Relations 3D", "Spin a translucent body, open any organ in ZOOM with its neighbours, then go blind."],
     ["#imaging", "Normal Radiology Lab", "CXR, barium swallow, double-contrast GI, CT, urogram, sagittal MRI. Explore or pinpoint."],
     ["#labs", "Mini-Labs", "Blood-flow tracer, 2-rib needle rule, suitcase contractions, pituitary matcher."],
+    ["#mix", "Mix & Match", "Name the unlabeled 3D structure, type its neighbours, match films to 3D, pairs, rib levels and tricky look-alikes."],
     ["#drill", "Relations Drill", "60-second rapid-fire: what's behind, in front, above, below?"],
-    ["#quiz", "140-Question Bank", "Filter by lecture, instant rationales, flags, and a ratio-matched 30-Q mock."],
+    ["#quiz", "157-Question Bank", "140 + 17 official practice questions. Filter by lecture, instant rationales, flags, and a ratio-matched 30-Q mock."],
     ["#summary", "Summary Sheets", "One-screen review of every lecture, filtered to exam scope."]
   ];
   function renderHome() {
@@ -46,7 +48,7 @@
     $("blueprint").innerHTML = `<div class="bp-bar" role="img" aria-label="30 questions by system">${SY.map((s) => `<i style="flex:${s.exam};--c:${s.color}" title="${s.lec} ${s.name}: ${s.exam}"></i>`).join("")}</div>
       <div class="bp-leg">${SY.map((s) => `<span><i style="--c:${s.color}"></i>${s.name.replace(" & Reproductive", "/Repro").replace("Cardio-circulatory", "Cardio")} <b>${s.exam}</b></span>`).join("")}</div>
       <p class="muted sm bp-note">30 SBA · 2 pts each · no penalty · images = normal films</p>`;
-    const LC = ["#60a5fa", "#38bdf8", "#f472b6", "#fbbf24", "#a78bfa", "#34d399"];
+    const LC = ["#60a5fa", "#38bdf8", "#f472b6", "#fbbf24", "#fb923c", "#a78bfa", "#34d399"];
     $("launch-cards").innerHTML = LAUNCH.map(([h, t, d], i) => `<a class="card launch" style="--lc:${LC[i]}" href="${h}"><b>${t}</b><span>${d}</span></a>`).join("");
     const m = M.Quiz.mastery();
     $("mastery").innerHTML = m.map((x) => `<div class="m-row"><span><span class="pill" style="--c:${x.s.color}">${x.s.lec}</span> ${x.s.name}</span><div class="bar" title="Accuracy"><i style="width:${x.acc || 0}%;--c:${x.s.color}"></i></div><span class="muted sm">${x.acc === null ? "not started" : x.acc + "% · " + x.seen + "/" + x.total + " seen"}</span></div>`).join("");
@@ -55,7 +57,7 @@
     const a = e.target.closest("[data-launch]"); if (a && a.dataset.launch === "mock") M.Quiz.setMode("mock");
   });
   $("reset-all").addEventListener("click", function () {
-    if (this.dataset.armed) { M.Quiz.resetAll(); ["body3d", "imaging", "pleura", "muscle", "drillbest"].forEach((k) => { try { localStorage.removeItem("mbs5130." + k); } catch (e) {} }); this.textContent = "Progress cleared"; delete this.dataset.armed; renderHome(); }
+    if (this.dataset.armed) { M.Quiz.resetAll(); ["body3d", "imaging", "pleura", "muscle", "drillbest", "mix", "ztest"].forEach((k) => { try { localStorage.removeItem("mbs5130." + k); } catch (e) {} }); this.textContent = "Progress cleared"; delete this.dataset.armed; renderHome(); }
     else { this.dataset.armed = 1; this.textContent = "Tap again to erase everything"; setTimeout(() => { delete this.dataset.armed; this.textContent = "Reset all progress"; }, 4000); }
   });
 
@@ -102,8 +104,36 @@
       <h4>Male</h4><ul><li>Tunica vaginalis (hydrocele = fluid, glows; hematocele = blood) vs tunica albuginea (septa)</li><li>Seminiferous tubules → rete testis → efferent ductules → epididymis → ductus deferens</li><li>Spermatic cord: ductus deferens, testicular artery, pampiniform plexus, lymphatics, nerves; varicocele L > R (L testicular vein → L renal vein)</li><li>Prostate below the bladder; prostatic urethra</li></ul>
       <h4>Female</h4><ul><li>Ovary: mesovarium (posterior broad ligament), suspensory ligament (lateral pelvic wall, ovarian vessels), ovarian ligament (to the uterus)</li><li>Peritoneum drapes uterus, tubes, ovaries · follicle → estrogen (FSH); corpus luteum → progesterone (LH)</li></ul>`]
   ];
+  // High-yield points tested in the 17 official practice questions (weeks 8–14)
+  const HY = {
+    mus: `<li><b>Tendon</b> = cord-like collagen band joining muscle to bone · <b>aponeurosis</b> = broad FLAT sheet for flat muscles (to bone, deep fascia or other muscles) · <b>ligament</b> = bone to bone</li>`,
+    car: `<li><b>LAD</b> (left anterior descending / anterior interventricular artery) runs in the <b>anterior interventricular sulcus</b>; blockage = the "widowmaker" MI</li><li><b>Mitral valve</b> is best heard at the apex: <b>5th left ICS, midclavicular line</b></li>`,
+    uri: `<li><b>Renal medulla</b> = triangular <b>pyramids</b> deep to the cortex (loops of Henle + collecting ducts) → papillae → minor calyces</li><li><b>Loop of Henle</b> (U-shaped) sets up the <b>medullary osmotic gradient</b> that concentrates urine</li>`,
+    dig: `<li><b>Ileum</b> = final and longest part (~60%), most Peyer's patches</li><li><b>Fundus</b> = dome above the cardiac notch, holds swallowed air</li><li>Colon outer surface: <b>teniae coli</b> (3 bands) → <b>haustra</b> (sacculations) + <b>epiploic appendages</b> (small fat-filled peritoneal pouches)</li>`,
+    res: `<li><b>Carina</b> = ridge where the trachea splits into the right and left main bronchi (sternal angle, T4–T5)</li><li><b>Visceral pleura</b> adheres to the lung surface, into the fissures · costal, diaphragmatic, mediastinal = regions of the <b>parietal</b> pleura</li>`,
+    neu: `<li><b>Central canal</b>: CSF channel in the gray commissure, continuous with the ventricles</li><li><b>Posterior (dorsal) ramus</b> → intrinsic back muscles + skin of the back · anterior ramus → front/side of trunk + limbs · dorsal root and DRG are sensory only</li><li><b>CN X (vagus)</b> = parasympathetic supply to the heart, lungs and gut (III, VII, IX only to the head)</li>`,
+    end: `<li>Adrenal cortex, outer → inner: <b>glomerulosa</b> = aldosterone (Na⁺/K⁺, "salt") · <b>fasciculata</b> = cortisol ("sugar") · <b>reticularis</b> = androgens ("sex") · medulla = epinephrine/norepinephrine</li><li><b>Adenohypophysis</b> (glandular, anterior) makes GH, TSH, FSH, LH, ACTH, PRL · neurohypophysis (pars nervosa) only releases ADH + oxytocin</li><li><b>Uterus</b>: thick muscular organ between the <b>bladder (anterior)</b> and <b>rectum (posterior)</b>; site of implantation</li>`
+  };
+  SUM.forEach((x) => { if (HY[x[0]]) x[1] += `<h4 class="hy">★ Official practice high-yield</h4><ul class="hy">${HY[x[0]]}</ul>`; });
   $("summary").className = "sum";
   $("summary").innerHTML = SUM.map(([k, html], i) => { const s = M.SYS[k]; return `<details ${i === 0 ? "open" : ""}><summary><span class="pill" style="--c:${s.color}">${s.lec}</span>&nbsp; ${esc(s.name)} · ${s.exam} exam questions</summary>${html}</details>`; }).join("");
+
+  /* cross-link: open a lecture's sheet at the line that best matches some text, and flash it */
+  const SUMSTOP = new Set("the of and a an to in on is are for with which one following best this that its it by from at as or not".split(" "));
+  const toks = (t) => String(t).toLowerCase().replace(/<[^>]+>/g, " ").replace(/[^a-z0-9²⁺ ]+/g, " ").split(/\s+/).filter((w) => w.length > 2 && !SUMSTOP.has(w)).map((w) => w.slice(0, 6));
+  function openSummary(sys, text) {
+    const idx = SUM.findIndex((x) => x[0] === sys); if (idx < 0) return;
+    if (location.hash !== "#summary") location.hash = "#summary";
+    setTimeout(() => {
+      const det = $("summary").querySelectorAll(":scope > details")[idx]; if (!det) return; det.open = true;
+      const want = new Set(toks(text)); let best = null, bs = 0;
+      det.querySelectorAll("li, tr").forEach((el) => { const t = new Set(toks(el.textContent)); let sc = 0; want.forEach((w) => { if (t.has(w)) sc++; }); sc = sc / Math.sqrt(t.size + 2); if (sc > bs) { bs = sc; best = el; } });
+      const tgt = best && bs > 0.2 ? best : det.querySelector("summary");
+      tgt.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      if (best) { best.classList.remove("sum-flash"); void best.offsetWidth; best.classList.add("sum-flash"); }
+    }, 80);
+  }
+  M.Summary = { open: openSummary };
 
   M.Quiz.init();
   if (!location.hash) { let last = null; try { last = localStorage.getItem("mbs5130.tab"); } catch (e) {} if (last && last !== "home") location.hash = last; }

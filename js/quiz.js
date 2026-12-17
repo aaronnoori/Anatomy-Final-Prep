@@ -5,11 +5,12 @@
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const LET = "ABCDE";
-  const TAGS = { rel: "Relation", img: "Imaging", vig: "Vignette", con: "Concept" };
+  const ord = (q) => (q && q.off ? [0, 1, 2, 3, 4] : shuffle([0, 1, 2, 3, 4])); // official questions keep their A–E order
+  const TAGS = { rel: "Relation", img: "Image", vig: "Vignette", con: "Concept" };
   const get = (k, d) => { try { return JSON.parse(localStorage.getItem("mbs5130." + k)) ?? d; } catch (e) { return d; } };
   const put = (k, v) => { try { localStorage.setItem("mbs5130." + k, JSON.stringify(v)); } catch (e) {} };
   const byId = Object.fromEntries(Q.map((q) => [q.id, q]));
-  const S = { stats: get("qstats", {}), sess: { ok: 0, n: 0 }, filt: new Set(Object.keys(SYS)), mode: "practice", run: null, view: get("qview", "one") === "list" ? "list" : "one" };
+  const S = { stats: get("qstats", {}), sess: { ok: 0, n: 0 }, filt: new Set(Object.keys(SYS)), off: false, mode: "practice", run: null, view: get("qview", "one") === "list" ? "list" : "one" };
 
   function record(id, ok) {
     const s = (S.stats[id] = S.stats[id] || { n: 0, ok: 0, last: null, flag: false });
@@ -27,11 +28,11 @@
   /* ---------- setup panel ---------- */
   function pool() {
     const p = $("q-pool").value, t = $("q-tag").value;
-    return Q.filter((q) => S.filt.has(q.sys) && (!t || q.tag === t) && (p === "all" || (p === "unseen" && !(S.stats[q.id] && S.stats[q.id].n)) || (p === "missed" && S.stats[q.id] && S.stats[q.id].n > S.stats[q.id].ok) || (p === "flagged" && S.stats[q.id] && S.stats[q.id].flag)));
+    return Q.filter((q) => S.filt.has(q.sys) && (!S.off || q.off) && (!t || q.tag === t) && (p === "all" || (p === "unseen" && !(S.stats[q.id] && S.stats[q.id].n)) || (p === "missed" && S.stats[q.id] && S.stats[q.id].n > S.stats[q.id].ok) || (p === "flagged" && S.stats[q.id] && S.stats[q.id].flag)));
   }
   function renderFilters() {
     const all = S.filt.size === Object.keys(SYS).length;
-    $("q-filters").innerHTML = `<button class="chip${all ? " on" : ""}" data-f="all">All lectures</button>` + Object.entries(SYS).map(([k, s]) => `<button class="chip${!all && S.filt.has(k) ? " on" : ""}" data-f="${k}" style="--c:${s.color}">${s.lec} · ${s.name} (${Q.filter((q) => q.sys === k).length})</button>`).join("");
+    $("q-filters").innerHTML = `<button class="chip off-chip${S.off ? " on" : ""}" data-off="1" aria-pressed="${S.off}">★ Official Practice (${Q.filter((q) => q.off).length})</button><button class="chip${all ? " on" : ""}" data-f="all">All lectures</button>` + Object.entries(SYS).map(([k, s]) => `<button class="chip${!all && S.filt.has(k) ? " on" : ""}" data-f="${k}" style="--c:${s.color}">${s.lec} · ${s.name} (${Q.filter((q) => q.sys === k).length})</button>`).join("");
     $("q-count").textContent = pool().length + " questions match";
     const h = get("mocks", []);
     $("m-hist").textContent = h.length ? `Last mock: ${h[h.length - 1].score}/30 · best ${Math.max(...h.map((x) => x.score))}/30 · ${h.length} taken` : "No mocks taken yet";
@@ -41,7 +42,7 @@
   function startPractice() {
     const list = shuffle(pool()); S.hintOpen = null;
     if (!list.length) { S.run = null; $("quiz-run").innerHTML = `<div class="card muted">No questions match those filters.</div>`; return; }
-    S.run = { kind: "practice", list: list.map((q) => ({ id: q.id, order: shuffle([0, 1, 2, 3, 4]), pick: null })), i: 0, ok: 0, n: 0, shown: 20 };
+    S.run = { kind: "practice", list: list.map((q) => ({ id: q.id, order: ord(q), pick: null })), i: 0, ok: 0, n: 0, shown: 20 };
     renderRun();
   }
   // practice starts as soon as the bank opens and re-deals whenever a filter changes (no Start button)
@@ -51,6 +52,12 @@
   }
   function renderView() { document.querySelectorAll("#q-view button").forEach((x) => x.classList.toggle("on", x.dataset.v === S.view)); }
   const hintOn = (q) => (S.view === "list" ? S.hintOpen === q.id : !!S.hintOpen);
+  // cross-links under a revealed answer: 3D view, the matching Summary line, a normal film
+  function xrow(q, open3d, org3d) {
+    const film = q.vis && q.vis.film ? [q.vis.film, q.vis.hot || ""] : org3d && M.Links.filmFor ? M.Links.filmFor(org3d) : null;
+    const txt = q.opts[q.ans] + " " + q.opts[q.ans] + " " + q.exp.split(/[.;]/)[0];
+    return `<div class="xlinks mt">${open3d}<button class="linkish" data-x-sum="${q.sys}" data-x-text="${esc(txt)}">📄 Summary line</button>${film ? `<button class="linkish" data-x-film="${film.join(":")}">🩻 ${q.vis && q.vis.film ? "Open this film" : "See it on film"}</button>` : ""}</div>`;
+  }
   function qBlock(item, idx, total, reveal) {
     const q = byId[item.id]; const sys = SYS[q.sys]; const fl = S.stats[q.id] && S.stats[q.id].flag;
     const opts = item.order.map((oi, k) => {
@@ -59,20 +66,35 @@
       return `<button class="${cls}" data-k="${k}" ${reveal ? "disabled" : ""}><span class="let">${LET[k]}</span><span>${esc(q.opts[oi])}</span></button>`;
     }).join("");
     const correctLetter = LET[item.order.indexOf(q.ans)];
-    const org3d = reveal && item.order[item.pick] !== q.ans && M.Links ? M.Links.qOrgan(q) : null;
+    const org3d = reveal && M.Links ? M.Links.qOrgan(q) : null;
     const open3d = org3d ? `<button class="btn sm open3d" data-open3d="${org3d}" data-lens="${M.Links.lensFor(q, org3d)}">🧊 Open ${esc(M.ORGANS[org3d].name.split(" (")[0])} in 3D${M.Links.lensFor(q, org3d) !== "All" ? " · " + M.Links.lensFor(q, org3d) + " lens" : ""} →</button>` : "";
-    return `<div class="card qcard">
-      <div class="qmeta"><span class="pill" style="--c:${sys.color}">${sys.lec} · ${sys.name}</span><span>Q ${idx + 1} of ${total}</span><span>${TAGS[q.tag]}</span><button class="btn sm ghost flag${fl ? " on" : ""}" data-flag="${q.id}" style="margin-left:auto">${fl ? "★ Flagged" : "☆ Flag"}</button></div>
+    const v = q.vis, v3 = v && v.o, mock = S.run && S.run.kind === "mock";
+    let vis = "";
+    if (v && v.film) vis = `<figure class="qvis"><div class="vis-film" data-film="${v.film}" data-hot="${v.hot || ""}"></div><figcaption>Unlabeled image${v.hot ? " · the arrow marks the structure in question" : ""}</figcaption></figure>`;
+    else if (v && v.lab) vis = `<figure class="qvis"><div class="vis-lab">${M.Labs && M.Labs.tendonFig ? M.Labs.tendonFig() : ""}</div><figcaption>Unlabeled diagram · the highlighted structures connect the muscle to the two bones</figcaption></figure>`;
+    else if (v3) {
+      const open = mock || S.view !== "list" || S.hintOpen === q.id;
+      vis = `${!mock && S.view === "list" ? `<div class="hint3d"><button class="btn sm ghost" data-hint3d="${q.id}">${open ? "Hide 3D image" : "🧊 Show 3D image"}</button></div>` : ""}${open ? `<figure class="qvis"><div class="mini3d" id="mini3d" data-org="${v.o}" data-focus="${(v.f || []).join(",")}" data-sex="${v.sex || ""}" data-zoom="${v.zoom || 1}" data-blind="1"><span class="mini-cap">Unlabeled 3D model · drag to rotate, pinch or scroll to zoom</span></div></figure>` : ""}`;
+    }
+    return `<div class="card qcard${q.off ? " is-off" : ""}">
+      <div class="qmeta"><span class="pill" style="--c:${sys.color}">${sys.lec} · ${sys.name}</span>${q.off ? `<span class="offb" title="Official practice question ${q.off} of 17">★ Official Practice · Q${q.off}</span>` : ""}<span>Q ${idx + 1} of ${total}</span><span>${TAGS[q.tag]}</span><button class="btn sm ghost flag${fl ? " on" : ""}" data-flag="${q.id}" style="margin-left:auto">${fl ? "★ Flagged" : "☆ Flag"}</button></div>
       <div class="qstem">${esc(q.q)}</div>
-      ${S.run && S.run.kind === "practice" && M.Links && M.Links.qOrgan(q) ? `<div class="hint3d"><button class="btn sm ghost" data-hint3d="${q.id}">${hintOn(q) ? "Hide 3D hint" : "🧊 3D hint"}</button>${hintOn(q) ? `<div class="mini3d" id="mini3d"><span class="mini-cap">Drag to rotate · ${esc(M.ORGANS[M.Links.qOrgan(q)].name)} and neighbours</span></div>` : ""}</div>` : ""}
+      ${vis}
+      ${S.run && S.run.kind === "practice" && q.hint && !v3 && !(M.Links && M.Links.qOrgan(q)) ? `<div class="hint3d"><button class="btn sm ghost" data-thint="${q.id}">${S.tHint && S.tHint.has(q.id) ? "Hide hint" : "💡 Hint"}</button>${S.tHint && S.tHint.has(q.id) ? `<div class="thint">${esc(q.hint)}</div>` : ""}</div>` : ""}
+      ${S.run && S.run.kind === "practice" && !v3 && !(v && v.lab) && M.Links && M.Links.qOrgan(q) ? `<div class="hint3d"><button class="btn sm ghost" data-hint3d="${q.id}">${hintOn(q) ? "Hide 3D hint" : "🧊 3D hint"}</button>${hintOn(q) ? `<div class="mini3d" id="mini3d" data-org="${M.Links.qOrgan(q)}"><span class="mini-cap">Drag to rotate · ${q.tag === "img" ? "unlabeled" : esc(M.ORGANS[M.Links.qOrgan(q)].name) + " and neighbours"}</span></div>` : ""}</div>` : ""}
       <div class="qopts" style="display:flex;flex-direction:column;gap:8px">${opts}</div>
-      ${reveal ? `<div class="exp"><b class="${item.pick !== null && item.order[item.pick] === q.ans ? "good" : "bad"}">${item.pick === null ? "Not answered." : item.order[item.pick] === q.ans ? "Correct." : "Incorrect."}</b> Answer: <b>${correctLetter}. ${esc(q.opts[q.ans])}</b><br>${esc(q.exp)}${open3d ? `<div class="mt">${open3d}</div>` : ""}</div>` : ""}
+      ${reveal ? `<div class="exp"><b class="${item.pick !== null && item.order[item.pick] === q.ans ? "good" : "bad"}">${item.pick === null ? "Not answered." : item.order[item.pick] === q.ans ? "Correct." : "Incorrect."}</b> Answer: <b>${correctLetter}. ${esc(q.opts[q.ans])}</b><br>${esc(q.exp)}${xrow(q, open3d, org3d)}</div>` : ""}
     </div>`;
   }
-  function mountMini(qid) { const el = $("mini3d"); const k = el && qid && M.Links.qOrgan(byId[qid]); if (k && M.Body3D && M.Body3D.mini) M.Body3D.mini(el, k); }
+  // mount whatever previews are on screen: unlabeled films (need layout for the arrow) and the single shared 3D viewer
+  function mountVis() {
+    document.querySelectorAll(".vis-film:not(.vthumb)").forEach((el) => M.Imaging && M.Imaging.thumb && M.Imaging.thumb(el, el.dataset.film, el.dataset.hot));
+    const el = $("mini3d"); if (!el || !el.dataset.org || !M.Body3D || !M.Body3D.mini) return;
+    const d = el.dataset; M.Body3D.mini(el, d.org, d.blind ? { focus: d.focus ? d.focus.split(",") : null, sex: d.sex || null, zoom: +d.zoom || 1 } : null);
+  }
   function renderRun() {
     renderRun0();
-    if (S.run && S.run.kind === "practice") { if (S.view === "list") mountMini(S.hintOpen); else { const it = S.run.list[S.run.i]; mountMini(it && it.id); } }
+    if (S.run && S.run.kind === "practice") mountVis();
   }
   /* ---------- Question Map (sticky right column; collapsible on narrow screens) ---------- */
   const layout = (main) => `<div class="qlayout"><div class="qmain">${main}</div><aside class="qmap${S.mapOpen ? " open" : ""}" id="qmap" aria-label="Question map"></aside></div>`;
@@ -146,7 +168,7 @@
     const r = S.run, w = document.querySelector(`.qwrap[data-qi="${i}"]`); if (!w) return renderRun();
     w.innerHTML = qBlock(r.list[i], i, r.list.length, r.list[i].pick !== null);
     const pg = $("q-prog"); if (pg) pg.textContent = `${progText(r)} · ${r.list.length} questions`;
-    if (S.hintOpen === r.list[i].id) mountMini(S.hintOpen);
+    mountVis();
     renderMap();
   }
   function renderRun0() {
@@ -187,7 +209,7 @@
   }
   function startMock() {
     const qs = buildMock();
-    S.run = { kind: "mock", list: qs.map((q) => ({ id: q.id, order: shuffle([0, 1, 2, 3, 4]), pick: null })), i: 0, submitted: false, confirm: false, t0: Date.now() };
+    S.run = { kind: "mock", list: qs.map((q) => ({ id: q.id, order: ord(q), pick: null })), i: 0, submitted: false, confirm: false, t0: Date.now() };
     $("quiz-setup").hidden = true; S.hintOpen = null; renderRun();
   }
   function mockRender() {
@@ -198,7 +220,7 @@
         <div class="row gap">${r.submitted ? `<button class="btn sm" id="m-results">Back to results</button>` : r.confirm ? `<span class="bad sm">${30 - answered} unanswered.</span><button class="btn sm primary" id="m-submit2">Yes, submit</button><button class="btn sm ghost" id="m-cancel">Keep going</button>` : `<button class="btn sm primary" id="m-submit">Submit exam</button>`}<button class="btn sm ghost" id="q-quit">Exit</button></div></div></div>
       ${qBlock(item, r.i, 30, r.submitted)}
       <div class="qnav"><button class="btn" id="m-prev" ${r.i === 0 ? "disabled" : ""}>← Previous</button><button class="btn primary" id="m-nextq" ${r.i === 29 ? "disabled" : ""}>Next →</button></div>`);
-    renderMap();
+    renderMap(); mountVis();
   }
   function submitMock() {
     const r = S.run; r.submitted = true; r.i = -1;
@@ -219,6 +241,7 @@
   function init() {
     header(); refresh();
     $("q-filters").addEventListener("click", (e) => {
+      if (e.target.closest("[data-off]")) { S.off = !S.off; refresh(); return; }
       const b = e.target.closest("[data-f]"); if (!b) return; const f = b.dataset.f; const all = S.filt.size === Object.keys(SYS).length;
       if (f === "all") S.filt = new Set(Object.keys(SYS));
       else if (all) S.filt = new Set([f]);
@@ -240,6 +263,11 @@
       if (b.dataset.qgo !== undefined) { goTo(+b.dataset.qgo); return; }
       if (b.dataset.qnext) { nextOpen(); return; }
       if (b.dataset.open3d) { M.Body3D.open(b.dataset.open3d, b.dataset.lens); return; }
+      if (b.dataset.thint) {
+        const id = b.dataset.thint; S.tHint = S.tHint || new Set(); S.tHint.has(id) ? S.tHint.delete(id) : S.tHint.add(id);
+        const i = r && r.list.findIndex((x) => x.id === id); if (S.view === "list" && i >= 0) renderCard(i); else renderRun();
+        return;
+      }
       if (b.dataset.hint3d) {
         if (S.view === "list") { const prev = S.hintOpen; S.hintOpen = prev === b.dataset.hint3d ? null : b.dataset.hint3d; [prev, S.hintOpen].forEach((id) => { const i = id && r && r.list.findIndex((x) => x.id === id); if (typeof i === "number" && i >= 0) renderCard(i); }); }
         else { S.hintOpen = S.hintOpen ? null : b.dataset.hint3d; renderRun(); }
@@ -286,7 +314,7 @@
   function startReview(ids) {
     const list = ids.filter((id) => byId[id]); if (!list.length) return;
     setMode("practice");
-    S.run = { kind: "practice", review: true, list: shuffle(list).map((id) => ({ id, order: shuffle([0, 1, 2, 3, 4]), pick: null })), i: 0, ok: 0, n: 0, shown: 20 }; S.hintOpen = null;
+    S.run = { kind: "practice", review: true, list: shuffle(list).map((id) => ({ id, order: ord(byId[id]), pick: null })), i: 0, ok: 0, n: 0, shown: 20 }; S.hintOpen = null;
     $("quiz-setup").hidden = true; renderRun();
   }
   M.Quiz = { startReview, record, init, setMode, mastery, resetAll, header, filterTo: (k) => { S.filt = new Set([k]); refresh(); } };

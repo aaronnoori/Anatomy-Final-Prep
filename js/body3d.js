@@ -35,11 +35,15 @@
     pancreas: ["lobule", 6, 1, 0.014, 0.6], liver: ["capsule", 3, 2, 0.004, 0.36], gallbladder: ["capsule", 2, 1, 0.003, 0.3], spleen: ["capsule", 3, 2, 0.005, 0.42],
     stomach: ["rugae", 6, 1, 0.008, 0.48], duodenum: ["rugae", 6, 1, 0.006, 0.48], smallint: ["rugae", 30, 1, 0.006, 0.46], largeint: ["rugae", 20, 1, 0.006, 0.5], esophagus: ["rugae", 10, 1, 0.005, 0.46],
     rkidney: ["kidney", 2, 2, 0.006, 0.42], lkidney: ["kidney", 2, 2, 0.006, 0.42], radrenal: ["lobule", 2, 2, 0.008, 0.55], ladrenal: ["lobule", 2, 2, 0.008, 0.55],
-    trachea: ["cartilage", 6, 1, 0.004, 0.42], larynx: ["cartilage", 2, 2, 0.004, 0.42], thyroid: ["lobule", 3, 1, 0.008, 0.5]
+    trachea: ["cartilage", 6, 1, 0.004, 0.42], cauda: ["vessel", 4, 1, 0.002, 0.45], larynx: ["cartilage", 2, 2, 0.004, 0.42], thyroid: ["lobule", 3, 1, 0.008, 0.5]
   };
   function material(def, mode, id) {
     const c = new THREE.Color(def.color);
-    if (def.bone) return new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, transparent: true, opacity: mode === "zoom" ? 0.32 : 0.26, depthWrite: false });
+    if (def.bone) {
+      const bm = new THREE.MeshStandardMaterial({ color: def.vc ? new THREE.Color(0xffffff) : c, vertexColors: !!def.vc, roughness: 0.62, transparent: true, opacity: mode === "zoom" ? (def.vc ? 0.54 : 0.32) : (def.vc ? 0.3 : 0.26), depthWrite: false, emissive: new THREE.Color(def.vc ? 0x6b5f4a : 0x000000), emissiveIntensity: def.vc ? 0.35 : 0 });
+      if (def.vc && M.Tex) { const T = M.Tex.get("bone", 2, 2); bm.map = T.map; bm.bumpMap = T.bump; bm.bumpScale = 0.006; bm.roughnessMap = T.rough; }
+      return bm;
+    }
     if (def.ghost) return new THREE.MeshStandardMaterial({ color: c, transparent: true, opacity: 0.07, depthWrite: false, side: THREE.DoubleSide });
     const op = def.glass ? def.glass : 0.96;
     c.offsetHSL(0, 0.14, -0.02);
@@ -161,7 +165,10 @@
     bind() {
       const c = this.renderer.domElement; c.style.touchAction = "none";
       let down = null, moved = 0, pinch0 = 0;
-      c.addEventListener("pointerdown", (e) => { c.setPointerCapture(e.pointerId); this.ptrs.set(e.pointerId, [e.clientX, e.clientY]); down = [e.clientX, e.clientY]; moved = 0; this.spin = false; this.intro = null; if (this.ptrs.size === 2) { const [a, b] = [...this.ptrs.values()]; pinch0 = Math.hypot(a[0] - b[0], a[1] - b[1]); } });
+      const endLong = () => { clearTimeout(this._lt); if (this._long) { this._long = false; this.opts.onLong && this.opts.onLong(false); return true; } return false; };
+      c.addEventListener("pointerdown", (e) => { c.setPointerCapture(e.pointerId); this.ptrs.set(e.pointerId, [e.clientX, e.clientY]); down = [e.clientX, e.clientY]; moved = 0; this.spin = false; this.intro = null; if (this.ptrs.size === 2) { const [a, b] = [...this.ptrs.values()]; pinch0 = Math.hypot(a[0] - b[0], a[1] - b[1]); }
+        clearTimeout(this._lt); if (this.opts.onLong && this.ptrs.size === 1) this._lt = setTimeout(() => { if (moved < 6 && this.ptrs.size === 1) { this._long = true; this.opts.onLong(true); } }, 450); }); // press and hold = peek at every label
+      c.addEventListener("contextmenu", (e) => { if (this.opts.onLong) e.preventDefault(); });
       c.addEventListener("pointermove", (e) => {
         if (!this.ptrs.has(e.pointerId)) { this.hover(e); return; }
         const prev = this.ptrs.get(e.pointerId); const dx = e.clientX - prev[0], dy = e.clientY - prev[1];
@@ -169,10 +176,11 @@
         if (this.ptrs.size === 2) { const [a, b] = [...this.ptrs.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch0 && Viewer.wheelOn) this.zoomBy(pinch0 / d); pinch0 = d; return; }
         this.goal.th -= dx * 0.009; this.goal.ph = Math.max(-1.45, Math.min(1.45, this.goal.ph + dy * 0.007));
         if (moved > 4) this.dragging = true;
+        if (moved > 6 && !this._long) clearTimeout(this._lt);
         this.cur.th = this.goal.th; this.cur.ph = this.goal.ph; this.dirty = true;
       });
-      const up = (e) => { this.ptrs.delete(e.pointerId); if (down && moved < 6 && this.ptrs.size === 0) this.click(e); down = null; pinch0 = 0; if (this.dragging && !this.ptrs.size) { this.dragging = false; this.dirty = true; } };
-      c.addEventListener("pointerup", up); c.addEventListener("pointercancel", (e) => { this.ptrs.delete(e.pointerId); if (!this.ptrs.size && this.dragging) { this.dragging = false; this.dirty = true; } });
+      const up = (e) => { this.ptrs.delete(e.pointerId); const wasLong = endLong(); if (!wasLong && down && moved < 6 && this.ptrs.size === 0) this.click(e); down = null; pinch0 = 0; if (this.dragging && !this.ptrs.size) { this.dragging = false; this.dirty = true; } };
+      c.addEventListener("pointerup", up); c.addEventListener("pointercancel", (e) => { this.ptrs.delete(e.pointerId); endLong(); if (!this.ptrs.size && this.dragging) { this.dragging = false; this.dirty = true; } });
       c.addEventListener("pointerleave", () => this.opts.onHover && this.opts.onHover(null));
       c.addEventListener("wheel", (e) => { if (!Viewer.wheelOn) return; e.preventDefault(); this.zoomBy(e.deltaY > 0 ? 1.1 : 0.9); }, { passive: false });
     }
@@ -183,8 +191,9 @@
       const p = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
       this.ray.setFromCamera(p, this.camera);
       const hits = this.ray.intersectObjects(this.pick, true);
-      for (const h of hits) { const cp = h.object.material.clippingPlanes; if (cp && cp.some((pl) => pl.distanceToPoint(h.point) < 0)) continue; if (h.object.visible && h.object.userData.sid && h.object.material.opacity > 0.12) return { sid: h.object.userData.sid, e }; }
-      return null;
+      let first = null; const all = [];
+      for (const h of hits) { const cp = h.object.material.clippingPlanes; if (cp && cp.some((pl) => pl.distanceToPoint(h.point) < 0)) continue; if (h.object.visible && h.object.userData.sid && h.object.material.opacity > 0.12) { const sid = h.object.userData.sid; if (!first) first = { sid, e, all }; if (!all.includes(sid)) all.push(sid); if (all.length >= 3) break; } }
+      return first; // .all = the first few structures under the pointer (front to back)
     }
     hover(e) { if (!this.opts.onHover) return; const h = this.hit(e); this.opts.onHover(h, e); this.renderer.domElement.style.cursor = h ? "pointer" : "grab"; }
     click(e) { const h = this.hit(e); this.opts.onPick && this.opts.onPick(h); }
@@ -222,7 +231,7 @@
     const h = document.getElementById("vp-hint"); if (h) h.textContent = on ? "Drag to rotate · scroll/pinch or +/− to zoom · click an organ" : "Drag to rotate · use +/− to zoom · click an organ";
   }
   /* ---------- app state ---------- */
-  const st = { sex: "m", blind: false, labels: true, sel: null, lens: "All", built: false, quiz: null, score: load() };
+  const st = { sex: "m", blind: false, labMode: (() => { try { const v = JSON.parse(localStorage.getItem("mbs5130.zlab")); return ["tap", "all", "test"].includes(v) ? v : "tap"; } catch (e) { return "tap"; } })(), shown: null, peek: false, test: null, sel: null, lens: "All", built: false, quiz: null, score: load() };
   function load() { try { return JSON.parse(localStorage.getItem("mbs5130.body3d")) || { find: 0, findT: 0, rel: 0, relT: 0 }; } catch (e) { return { find: 0, findT: 0, rel: 0, relT: 0 }; } }
   function save() { try { localStorage.setItem("mbs5130.body3d", JSON.stringify(st.score)); } catch (e) {} }
   let body, zoom, bodyGroups = {}, zoomGroups = {}, skin;
@@ -253,12 +262,14 @@
     applySex();
     zoom = new Viewer($("v-zoom"), {
       target: [0, 10, 0], r: 6, rMin: 1.2, rMax: 18, fov: 38, snapDur: 1100,
-      onPick: (h) => h && zoomPick(h.sid),
+      onPick: (h) => (h ? zoomPick(h.sid) : clearPick()),
+      onLong: (on) => { st.peek = on; $("v-zoom").classList.toggle("peek", on); zoom.dirty = true; },
       onHover: (h) => {}
     });
     zoom.afterRender = placeLabels;
     zoom.onIntroEnd = () => { if (st.pendingLens && O[st.sel] && O[st.sel].rel[st.pendingLens]) { st.lens = st.pendingLens; renderLensBtns(); applyLens(); } st.pendingLens = null;
-      try { if (!localStorage.getItem("mbs5130.labtip") && st.labels && !st.blind) { localStorage.setItem("mbs5130.labtip", "1"); flashToast("Tip · tap any label for its best view", "long"); } } catch (e) {}
+      if (st.labMode === "test" && !st.test) setTimeout(nextTest, 60);
+      try { if (!localStorage.getItem("mbs5130.labtip2") && !st.blind && st.labMode === "tap") { localStorage.setItem("mbs5130.labtip2", "1"); flashToast("Tap a structure to name it · press and hold to peek at all labels", "long"); } } catch (e) {}
     };
     st.built = true;
     requestAnimationFrame(loop);
@@ -304,7 +315,7 @@
   function loadZoom(key) {
     const org = O[key];
     Object.values(zoomGroups).forEach((g) => zoom.scene.remove(g)); zoomGroups = {}; zoom.pick = [];
-    $("v-zoom-labels").innerHTML = "";
+    $("v-zoom-labels").innerHTML = ""; st.shown = null; st.test = null;
     const box = new THREE.Box3(), fbox = new THREE.Box3();
     org.zoom.forEach((id) => {
       const d = S[id]; if (d.sex && d.sex !== st.sex) return;
@@ -313,7 +324,7 @@
       if (org.focus.includes(id)) fbox.union(b);
       if (!["vertebrae", "ribs", "skull", "ribs1112", "brain"].includes(id) || org.focus.includes(id)) box.union(b);
       const lab = document.createElement("div"); lab.className = "lab" + (org.focus.includes(id) ? " focus" : ""); lab.dataset.sid = id;
-      lab.textContent = d.name; $("v-zoom-labels").appendChild(lab); g.userData.label = lab;
+      lab.textContent = d.short || d.name; lab.title = d.name; $("v-zoom-labels").appendChild(lab); g.userData.label = lab;
     });
     org.focus.forEach((id) => { const g = zoomGroups[id]; if (g) { g.userData.mat.emissiveIntensity = S[id].vcAbs ? 0.14 : S[id].glass ? 0.07 : 0.55; if (S[id].glass) { g.userData.mat.opacity = g.userData.baseOpacity = Math.max(g.userData.baseOpacity, 0.82); } } }); // a focused glass organ (lung) firms up so its fissures read
     Object.entries(zoomGroups).forEach(([id, g]) => { if (isCutPart(id)) { setGroupVisible(g, false); g.userData.mat.clippingPlanes = cutPlane ? [cutPlane] : null; } });
@@ -341,7 +352,7 @@
     st.zHome = { ctr: ctr.clone(), r, th: dd.th, ph: dd.ph };
     zoom.playIntro({ th: dd.th, ph: dd.ph, r }, reduce ? 1 : 2600);
     $("zoom-title").textContent = st.blind ? "ZOOM — ? + neighbors" : "ZOOM — " + org.name;
-    renderLensBtns(); applyLens(); zoom.dirty = true;
+    renderLensBtns(); applyLens(); renderPick(); zoom.dirty = true;
   }
   const tmpV = new THREE.Vector3(), aRay = new THREE.Raycaster(), aV = new THREE.Vector3(), aC = new THREE.Vector3();
   // pick, for each structure, a point on its surface that the camera can actually see: the ray from the camera must hit that structure first
@@ -383,7 +394,8 @@
     svg.setAttribute("viewBox", `0 0 ${w} ${h}`); svg.setAttribute("width", w); svg.setAttribute("height", h);
     if (zoom.dragging) { host.classList.add("dragging"); return; }
     host.classList.remove("dragging");
-    const show = st.labels && !zoom.intro, lens = lensIds(st.lens), items = [];
+    const show = !zoom.intro, lens = lensIds(st.lens), items = [], mode = st.peek ? "all" : st.labMode, T = st.test;
+    const focusIds = O[st.sel] ? O[st.sel].focus : [];
     if (show) {
       const key = camKey();
       if (key !== st.anchorKey) {
@@ -398,9 +410,12 @@
       const hiddenByBlind = (st.blind && !lab.classList.contains("rev")) || !g.visible || (st.cut && !CUTKEEP.has(id) && !isCutPart(id));
       tmpV.copy(g.userData.anchor || g.userData.center).project(zoom.camera);
       const off = tmpV.z > 1 || Math.abs(tmpV.x) > 1.02 || Math.abs(tmpV.y) > 1.02;
-      const vis = show && !off && !hiddenByBlind;
+      // which names are on screen: Tap = only the tapped one (+ the lens direction's neighbours); All = everything (lens hides the rest); Test = none until revealed
+      const inLens = !!lens && lens.has(id) && !focusIds.includes(id);
+      const want = mode === "all" ? (st.peek || !lens || lens.has(id)) : mode === "test" ? (T && T.revealed && T.sid === id) || st.shown === id : id === st.shown || inLens || (st.blind && lab.classList.contains("rev") && st.quiz && st.quiz.phase === "done");
+      const vis = show && !off && !hiddenByBlind && want;
       lab.style.display = vis ? "block" : "none";
-      const dim = !!lens && !lens.has(id);
+      const dim = false;
       lab.classList.toggle("dim", dim);
       if (vis) items.push({ id, lab, behind: !!g.userData.hidden, ax: ((tmpV.x + 1) / 2) * w, ay: ((1 - tmpV.y) / 2) * h, focus: lab.classList.contains("focus"), dim });
     });
@@ -429,6 +444,11 @@
         lines += `<polyline class="halo${it.dim ? " d" : ""}" points="${pts}"/><polyline class="${cls}" points="${ex.toFixed(1)},${ey.toFixed(1)} ${kx.toFixed(1)},${ey.toFixed(1)} ${it.ax.toFixed(1)},${it.ay.toFixed(1)}"/><circle class="${cls} dot" cx="${it.ax.toFixed(1)}" cy="${it.ay.toFixed(1)}" r="${it.focus ? 4.5 : 3.6}"/>`;
       });
     });
+    if (show && T && zoomGroups[T.sid] && zoomGroups[T.sid].visible && !(T.revealed)) {
+      const g = zoomGroups[T.sid]; tmpV.copy(g.userData.anchor || g.userData.center).project(zoom.camera);
+      if (tmpV.z <= 1) { const x = ((tmpV.x + 1) / 2) * w, y = ((1 - tmpV.y) / 2) * h;
+        lines += `<g class="zpin${g.userData.hidden ? " bh" : ""}"><circle class="zp-ring" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="13"/><circle class="zp-dot" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="9"/><text x="${x.toFixed(1)}" y="${(y + 4.5).toFixed(1)}" text-anchor="middle">?</text></g>`; }
+    }
     svg.innerHTML = lines;
   }
   const DIRS = ["All", "Anterior", "Posterior", "Superior", "Inferior", "Lateral", "Medial"];
@@ -450,6 +470,7 @@
     });
     const snap = st.cut ? null : { Anterior: [0, 0.1], Posterior: [Math.PI, 0.1], Superior: [0.2, 1.3], Inferior: [0.2, -1.2], Lateral: [Math.PI / 2, 0.1], Medial: [Math.PI / 2, 0.1] }[st.lens];
     if (snap) zoom.snap(snap[0], snap[1]);
+    if (st.labMode === "test" && st.sel) { st.test = null; if (!snap) setTimeout(nextTest, 30); renderPick(); } // new pin from the lens's direction once the view settles
     zoom.dirty = true; placeLabels();
   }
 
@@ -546,12 +567,66 @@
     const g = zoomGroups[sid]; if (!g) return;
     const lab = g.userData.label;
     if (st.blind && st.quiz && st.quiz.phase === "rel") return quizRel(sid);
+    if (st.labMode === "test" && st.test && !st.test.revealed) { flashToast(sid === st.test.sid ? "That's the pinned one: name it, then Reveal" : "Recall the pinned structure first"); return; }
     lab && lab.classList.add("rev");
-    flashToast(S[sid].name);
+    st.shown = st.shown === sid ? null : sid; renderPick();
+    if (st.blind) flashToast(S[sid].name);
     if (S[sid].org && S[sid].org !== st.sel && !st.blind) {
       $("zoom-jump").hidden = false; $("zoom-jump").dataset.key = S[sid].org; $("zoom-jump").textContent = "Open " + O[S[sid].org].name + " →";
     }
     zoom.dirty = true;
+  }
+  function clearPick() { if (st.shown) { st.shown = null; renderPick(); zoom.dirty = true; } }
+  // where this structure sits relative to the selected organ (from the relations table)
+  function relOf(sid) {
+    const org = O[st.sel]; if (!org) return [];
+    if (org.focus.includes(sid)) return [["", "The organ in focus"]];
+    return Object.entries(org.rel).flatMap(([dir, items]) => items.filter(([, ids]) => ids.includes(sid)).map(([t]) => [dir, t]));
+  }
+  // the card strip under the ZOOM view: the tapped structure's full name + relation, or the Test me controls
+  function renderPick() {
+    const el = $("zoom-pick"); if (!el) return;
+    const T = st.test;
+    if (st.labMode === "test" && T) {
+      const sc = st.tstat || { ok: 0, n: 0 };
+      el.hidden = false; el.className = "zpick test";
+      el.innerHTML = !T.revealed
+        ? `<div class="zp-q"><b>Test me:</b> name the structure at the <span class="zp-mark">?</span> pin, then reveal.</div><div class="row gap"><span class="muted sm">${sc.ok}/${sc.n} this session</span><button class="btn sm primary" data-zt="reveal">Reveal</button><button class="btn sm ghost" data-zt="skip">Skip</button></div>`
+        : `<div class="zp-q"><b>${esc(S[T.sid].short || S[T.sid].name)}</b> <span class="muted">${esc(S[T.sid].name)}</span>${relOf(T.sid).map(([d, t]) => `<div class="zp-rel">${d ? `<b>${d}:</b> ` : ""}${esc(t)}</div>`).join("")}</div><div class="row gap"><span class="muted sm">Did you know it?</span><button class="btn sm good-b" data-zt="ok">✓ Knew it</button><button class="btn sm bad-b" data-zt="miss">✗ Missed</button></div>`;
+      return;
+    }
+    const sid = st.shown;
+    if (!sid || !S[sid] || st.blind) { el.hidden = false; el.className = "zpick empty"; el.innerHTML = st.blind ? "" : `<span class="muted sm">${st.labMode === "all" ? "All labels on · tap a label for its best view" : "Tap a structure to name it · press and hold to peek at all labels"}</span>`; if (st.blind) el.hidden = true; return; }
+    el.hidden = false; el.className = "zpick";
+    el.innerHTML = `<div class="zp-q"><b>${esc(S[sid].short || S[sid].name)}</b> <span class="muted">${esc(S[sid].name)}</span>${relOf(sid).map(([d, t]) => `<div class="zp-rel">${d ? `<b>${d}:</b> ` : ""}${esc(t)}</div>`).join("")}</div><div class="row gap"><button class="btn sm ghost" data-zbest="${sid}">Best view</button><button class="btn sm ghost" data-zclear="1" aria-label="Clear">✕</button></div>`;
+  }
+  /* ---------- Test me: a pin lights up, recall the name, reveal, self-grade; misses come back more often ---------- */
+  const tload = () => { try { return JSON.parse(localStorage.getItem("mbs5130.ztest")) || {}; } catch (e) { return {}; } };
+  function nextTest() {
+    if (st.labMode !== "test" || !st.sel || zoom.intro) return;
+    computeAnchors(); st.anchorKey = camKey();
+    const lens = lensIds(st.lens), box = tload(), last = st.test && st.test.sid;
+    const cands = Object.entries(zoomGroups).filter(([id, g]) => {
+      if (!g.visible || !g.userData.anchor || g.userData.hidden || (st.cut && !CUTKEEP.has(id) && !isCutPart(id)) || (lens && !lens.has(id))) return false;
+      tmpV.copy(g.userData.anchor).project(zoom.camera); return tmpV.z < 1 && Math.abs(tmpV.x) < 0.92 && Math.abs(tmpV.y) < 0.92;
+    }).map(([id]) => id);
+    if (!cands.length) { st.test = null; renderPick(); return; }
+    const key = (id) => st.sel + ":" + id, wt = (id) => [8, 4, 2, 1, 0.5][Math.min(4, box[key(id)] || 0)] * (id === last && cands.length > 1 ? 0 : 1);
+    let tot = cands.reduce((a, id) => a + wt(id), 0), r = Math.random() * tot, pick = cands[0];
+    for (const id of cands) { r -= wt(id); if (r <= 0) { pick = id; break; } }
+    st.test = { sid: pick, revealed: false }; st.shown = null; renderPick(); zoom.dirty = true;
+  }
+  function gradeTest(ok) {
+    const T = st.test; if (!T) return; const box = tload(), k = st.sel + ":" + T.sid;
+    box[k] = ok ? Math.min(4, (box[k] || 0) + 1) : 0; try { localStorage.setItem("mbs5130.ztest", JSON.stringify(box)); } catch (e) {}
+    M.Review && M.Review.mark("zt:" + k, ok);
+    st.tstat = st.tstat || { ok: 0, n: 0 }; st.tstat.n++; if (ok) st.tstat.ok++;
+    nextTest();
+  }
+  function setLabMode(m) {
+    st.labMode = m; try { localStorage.setItem("mbs5130.zlab", JSON.stringify(m)); } catch (e) {}
+    document.querySelectorAll("#lab-mode button").forEach((b) => { b.classList.toggle("on", b.dataset.lm === m); b.setAttribute("aria-pressed", b.dataset.lm === m); });
+    st.test = null; st.shown = null; if (m === "test") nextTest(); renderPick(); zoom.dirty = true;
   }
   function flashToast(text, cls) {
     const t = $("v-zoom-toast"); t.textContent = text; t.className = "toast show " + (cls || ""); clearTimeout(t._h); t._h = setTimeout(() => (t.className = "toast"), cls === "long" ? 2800 : 1600);
@@ -568,10 +643,15 @@
       <div class="rel-row"><div class="rel-dir">${dir}</div><div class="rel-items">${items.map(([t]) => `<button class="rel-item${blind ? " hid" : ""}" data-dir="${dir}">${blind ? "Tap to reveal" : ""}<span>${esc(t)}</span></button>`).join("")}</div></div>`).join("");
     card.innerHTML = `
       <div class="rel-head"><span class="pill" style="--c:${sys.color}">${sys.lec} · ${sys.name}</span><h3>${blind ? "Mystery organ — recall first" : esc(org.name)}</h3></div>
-      <div class="rel-grid">${rows}</div>
+      ${M.TOP5 && M.TOP5[st.sel] ? `<div class="top5"><div class="t5-h">★ Top 5 for the exam${blind ? ` <span class="muted sm">· tap each to reveal</span>` : ""}</div><ol>${M.TOP5[st.sel].map((t) => `<li><button class="rel-item t5${blind ? " hid" : ""}">${blind ? "Tap to reveal" : ""}<span>${esc(t)}</span></button></li>`).join("")}</ol></div>` : ""}
+      <details class="allrel" open><summary>All relations</summary><div class="rel-grid">${rows}</div></details>
       <details ${blind ? "" : "open"}><summary>Key features</summary><ul>${org.feat.map((f) => `<li>${esc(f)}</li>`).join("")}</ul></details>
       <details ${blind ? "" : "open"} class="clues"><summary>Exam clues</summary><ul>${org.clues.map((f) => `<li>${esc(f)}</li>`).join("")}</ul></details>`;
     if (blind) card.querySelector("h3").insertAdjacentHTML("afterend", `<button class="btn sm" id="rel-reveal-all">Reveal all</button>`);
+    else { // cross-links: the same organ elsewhere in the app
+      const film = M.Links.filmFor && M.Links.filmFor(st.sel);
+      card.insertAdjacentHTML("beforeend", `<div class="xlinks"><button class="linkish" data-x-sum="${org.sys}" data-x-text="${esc(org.name.split(" (")[0] + " " + (M.TOP5[st.sel] || []).slice(0, 2).join(" "))}">📄 Summary sheet</button>${film ? `<button class="linkish" data-x-film="${film.join(":")}">🩻 On film</button>` : ""}<button class="linkish" data-x-mix="${st.sel}">🧩 Mix &amp; Match</button><button class="linkish" data-x-q="${org.sys}">❓ ${esc(sys.lec)} questions</button></div>`);
+    }
   }
   function renderChips() {
     $("organ-chips").innerHTML = st.blind ? `<span class="muted">Organ names hidden in Blind Quiz Mode.</span>` :
@@ -649,7 +729,16 @@
     });
     $("v-zoom-labels").addEventListener("click", (e) => { const l = e.target.closest(".lab"); if (l && !zoom.intro) bestView(l.dataset.sid); });
     $("bq-toggle").addEventListener("change", (e) => setBlind(e.target.checked));
-    $("lbl-toggle").addEventListener("change", (e) => { st.labels = e.target.checked; zoom.dirty = true; });
+    $("lab-mode").addEventListener("click", (e) => { const b = e.target.closest("[data-lm]"); if (b) setLabMode(b.dataset.lm); });
+    setLabMode(st.labMode);
+    $("zoom-pick").addEventListener("click", (e) => {
+      const b = e.target.closest("button"); if (!b) return;
+      if (b.dataset.zt === "reveal") { st.test.revealed = true; renderPick(); zoom.dirty = true; }
+      else if (b.dataset.zt === "skip") nextTest();
+      else if (b.dataset.zt === "ok" || b.dataset.zt === "miss") gradeTest(b.dataset.zt === "ok");
+      else if (b.dataset.zbest) bestView(b.dataset.zbest);
+      else if (b.dataset.zclear) clearPick();
+    });
     $("spin-toggle").addEventListener("change", (e) => { body.spin = e.target.checked; });
     document.addEventListener("keydown", (e) => {
       if ($("tab-body").hidden || e.metaKey || e.ctrlKey || e.altKey || (e.target.matches && e.target.matches("input,select,textarea,[contenteditable]"))) return;
@@ -659,7 +748,7 @@
       else if ("12345".includes(k) && k.length === 1 && st.sel) { document.querySelector(`[data-zsnap="${["ant", "post", "ll", "rl", "sup"][+k - 1]}"]`).click(); }
       else if (k === "+" || k === "=") v.zoomBy(0.8);
       else if (k === "-" || k === "_") v.zoomBy(1.25);
-      else if (k === "l" || k === "L") { const t = $("lbl-toggle"); t.checked = !t.checked; t.dispatchEvent(new Event("change")); }
+      else if (k === "l" || k === "L") setLabMode({ tap: "all", all: "test", test: "tap" }[st.labMode]);
       else if (k === "f" || k === "F") $("fs-btn").click();
       else if (k === "s" || k === "S") { const t = $("spin-toggle"); t.checked = !t.checked; t.dispatchEvent(new Event("change")); }
       else if (k === "Escape" && st.viewSid) homeView(true);
@@ -689,20 +778,51 @@
   function retheme() { if (skin) { skin.userData.mat.uniforms.c.value.set(themeColors().skin); body.dirty = true; } }
   /* mini viewer used as a "3D hint" in the question bank */
   let mini = null, miniKey = null, miniRaf = 0;
-  function showMini(el, key) {
+  /* opt (all optional):
+       focus: [ids] glow these (default: the organ's own focus)   frame: [ids] framing (default: focus)
+       plain: true → no glow, no fading (Film → 3D: find it yourself)   pin: id → a "?" pin rides on that structure
+       sex: "f"/"m" (default: the organ's own, else the body's)     zoom: framing multiplier
+       onPick: (sid|null) => … makes structures tappable                 */
+  function showMini(el, key, opt) {
     if (!el || !O[key]) return;
-    if (!mini) { mini = new Viewer(el, { target: [0, 10, 0], r: 6, rMin: 1.2, rMax: 18, fov: 38, snapDur: 900 }); }
+    opt = opt || {}; const sex = opt.sex || O[key].focus.map((id) => S[id] && S[id].sex).find(Boolean) || st.sex;
+    const mk = key + "|" + JSON.stringify([opt.focus || null, opt.frame || null, !!opt.plain, opt.pin || null, opt.zoom || 1]) + "|" + sex;
+    if (!mini) { mini = new Viewer(el, { target: [0, 10, 0], r: 6, rMin: 1.2, rMax: 18, fov: 38, snapDur: 900 }); mini.renderer.domElement.addEventListener("pointerdown", () => { mini.held = true; }); } // once dragged, the model stays where it was left
     else if (mini.el !== el) { mini.el = el; el.appendChild(mini.renderer.domElement); new ResizeObserver(() => mini.resize()).observe(el); mini.resize(); }
-    if (miniKey !== key) {
-      miniKey = key; mini.scene.children.filter((c) => c.userData.sid || c.userData.mini).forEach((c) => mini.scene.remove(c));
-      const org = O[key], fb = new THREE.Box3();
-      org.zoom.forEach((id) => { const d = S[id]; if ((d.sex && d.sex !== st.sex) || d.cut) return; const g = buildStruct(id, "zoom"); g.userData.mini = true; mini.scene.add(g); if (org.focus.includes(id)) { g.userData.mat.emissiveIntensity = 0.55; fb.union(new THREE.Box3().setFromObject(g)); } else { g.userData.mat.opacity *= 0.55; } });
-      const c = fb.getCenter(new THREE.Vector3()), fs = fb.getSize(new THREE.Vector3()), r = Math.max(2.8, Math.max(fs.x, fs.y, fs.z) * 3.4 + 1.6);
+    mini.opts.onPick = opt.onPick ? (h) => opt.onPick(h ? h.sid : null, h ? h.all : []) : null;
+    mini.renderer.domElement.style.cursor = opt.onPick ? "pointer" : "grab";
+    let pinEl = el.querySelector(".mini-pin"); if (opt.pin && !pinEl) { pinEl = document.createElement("div"); pinEl.className = "mini-pin"; pinEl.textContent = "?"; el.appendChild(pinEl); }
+    if (!opt.pin && pinEl) pinEl.remove();
+    if (miniKey !== mk) {
+      miniKey = mk; mini.held = false; mini.scene.children.filter((c) => c.userData.sid || c.userData.mini).forEach((c) => mini.scene.remove(c)); mini.pick = []; mini.groups = {};
+      const org = O[key], fb = new THREE.Box3(), focus = opt.focus && opt.focus.length ? opt.focus : opt.plain ? [] : org.focus, frame = opt.frame && opt.frame.length ? opt.frame : focus.length ? focus : org.focus;
+      const ids = org.zoom.slice(); [...focus, ...(opt.frame || [])].forEach((id) => { if (S[id] && !ids.includes(id)) ids.push(id); });
+      ids.forEach((id) => { const d = S[id]; if (!d || (d.sex && d.sex !== sex) || d.cut) return; const g = buildStruct(id, "zoom"); g.userData.mini = true; mini.scene.add(g); mini.pick.push(g); mini.groups[id] = g;
+        if (frame.includes(id)) fb.union(new THREE.Box3().setFromObject(g));
+        if (opt.plain) return;
+        if (focus.includes(id)) { if (g.userData.mat.opacity < 0.85) g.userData.mat.opacity = 0.85; g.userData.mat.emissiveIntensity = 0.55; } else { g.userData.mat.opacity *= 0.55; } });
+      if (fb.isEmpty()) mini.scene.children.forEach((g) => { if (g.userData.mini) fb.union(new THREE.Box3().setFromObject(g)); }); // never frame an empty box (blank view)
+      const c = fb.getCenter(new THREE.Vector3()), fs = fb.getSize(new THREE.Vector3()), r = Math.max(2.2, (Math.max(fs.x, fs.y, fs.z) * 3.4 + 1.6) * (opt.zoom || 1));
       mini.target.copy(c); mini.tgtGoal.copy(c); mini.playIntro({ th: 0.55, ph: 0.22, r }, reduce ? 1 : 1800);
+      // pin: surface samples (point + normal) of the pinned structure; each frame the pin sits on the sample that faces the camera most
+      mini.pinS = null;
+      if (opt.pin && mini.groups[opt.pin]) { const g = mini.groups[opt.pin], smp = [], nm = new THREE.Matrix3(); g.updateMatrixWorld(true);
+        g.traverse((m) => { if (!m.isMesh) return; const pos = m.geometry.attributes.position, nor = m.geometry.attributes.normal; nm.getNormalMatrix(m.matrixWorld); const k = Math.max(1, Math.floor(pos.count / 200));
+          for (let i = 0; i < pos.count; i += k) smp.push([new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld), nor ? new THREE.Vector3().fromBufferAttribute(nor, i).applyMatrix3(nm).normalize() : null]); });
+        const ctr = new THREE.Box3().setFromObject(g).getCenter(new THREE.Vector3()); mini.pinS = { smp, ctr }; }
     } else mini.playIntro({ ...mini.goal }, reduce ? 1 : 1200);
     mini.spin = false; mini.resize();
-    if (!miniRaf) { const f = (t) => { if (!mini.el.isConnected) { miniRaf = 0; return; } if (!mini.intro && !mini.ptrs.size) { mini.goal.th += 0.004; mini.cur.th += 0.004; mini.dirty = true; } mini.render(t, false); miniRaf = requestAnimationFrame(f); }; miniRaf = requestAnimationFrame(f); }
+    const placePin = () => {
+      const pe = mini.el.querySelector(".mini-pin"); if (!pe || !mini.pinS) return;
+      const cam = mini.camera.position, tc = new THREE.Vector3(); let best = null, bs = -9;
+      for (const [p, n] of mini.pinS.smp) { tc.copy(cam).sub(p).normalize(); const sc = (n ? n.dot(tc) : 0) - 0.35 * p.distanceTo(mini.pinS.ctr); if (sc > bs) { bs = sc; best = p; } }
+      if (!best) return; const v = best.clone().project(mini.camera), w = mini.el.clientWidth, h = mini.el.clientHeight;
+      pe.style.transform = `translate(${(((v.x + 1) / 2) * w - 12).toFixed(1)}px, ${(((1 - v.y) / 2) * h - 12).toFixed(1)}px)`;
+    };
+    if (!miniRaf) { const f = (t) => { if (!mini.el.isConnected) { miniRaf = 0; return; } if (!mini.intro && !mini.ptrs.size && !mini.held) { mini.goal.th += 0.004; mini.cur.th += 0.004; mini.dirty = true; } mini.render(t, false); placePin(); miniRaf = requestAnimationFrame(f); }; miniRaf = requestAnimationFrame(f); }
   }
+  // reveal on the mini model: light up one structure (after an answer)
+  function miniShow(sid) { if (!mini || !mini.groups || !mini.groups[sid]) return; Object.entries(mini.groups).forEach(([id, g]) => { g.userData.mat.emissiveIntensity = id === sid ? 0.75 : 0.12; if (id !== sid && g.userData.mat.opacity > 0.4) g.userData.mat.opacity = 0.4; if (id === sid) g.userData.mat.opacity = Math.max(0.85, g.userData.mat.opacity); }); mini.dirty = true; }
   function open3D(key, lens) {
     if (!O[key]) return;
     if (location.hash !== "#body") location.hash = "#body";
@@ -713,5 +833,5 @@
     };
     setTimeout(go, 40);
   }
-  M.Body3D = { open: open3D, mini: showMini, init, retheme, select: (k) => st.built && selectOrgan(k), dbg: () => ({ body, zoom }), dbgAnchors: () => { const rc = new THREE.Raycaster(); return Object.entries(zoomGroups).map(([id, g]) => { if (!g.userData.anchor) return [id, "none"]; const v = g.userData.anchor.clone().project(zoom.camera); rc.setFromCamera(new THREE.Vector2(v.x, v.y), zoom.camera); const h = rc.intersectObjects(zoom.pick, true).find((x) => x.object.visible && !clippedAway(x) && (x.object.userData.sid === id ? x.object.material.opacity > 0.12 : x.object.material.opacity > 0.55)); return [id, h ? h.object.userData.sid : "nothing", g.userData.hidden ? "behind" : ""]; }); } };
+  M.Body3D = { open: open3D, mini: showMini, miniShow, init, retheme, select: (k) => st.built && selectOrgan(k), dbg: () => ({ body, zoom }), dbgAnchors: () => { const rc = new THREE.Raycaster(); return Object.entries(zoomGroups).map(([id, g]) => { if (!g.userData.anchor) return [id, "none"]; const v = g.userData.anchor.clone().project(zoom.camera); rc.setFromCamera(new THREE.Vector2(v.x, v.y), zoom.camera); const h = rc.intersectObjects(zoom.pick, true).find((x) => x.object.visible && !clippedAway(x) && (x.object.userData.sid === id ? x.object.material.opacity > 0.12 : x.object.material.opacity > 0.55)); return [id, h ? h.object.userData.sid : "nothing", g.userData.hidden ? "behind" : ""]; }); } };
 })();

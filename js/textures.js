@@ -61,6 +61,10 @@
     },
     vessel(x, y) { const n = fbm(x, y, 3, 3, 81); return { h: n * 0.4, c: 0.94 + 0.06 * n, r: 0.38 + 0.08 * n }; },
     cartilage(x, y) { const n = fbm(x, y, 9, 3, 91); return { h: n * 0.5, c: 0.92 + 0.08 * n, r: 0.4 + 0.12 * n }; },
+    bone(x, y) { // compact bone with fine porous stippling
+      const n = fbm(x, y, 12, 4, 111), [d1] = worley(x, y, 26, 113), pore = 1 - Math.min(1, d1 * 3.2);
+      return { h: 0.7 * n - 0.3 * pore, c: 0.88 + 0.12 * n - 0.1 * pore, r: 0.6 + 0.2 * n };
+    },
     kidney(x, y) { const n = fbm(x, y, 5, 4, 101); return { h: n * 0.6, c: 0.9 + 0.1 * n, r: 0.4 + 0.12 * n }; }
   };
 

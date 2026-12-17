@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MBS 5130 Anatomy Final Prep</title>
-<meta name="claude:search" content="An interactive anatomy final-exam study app with a rotatable 3D translucent body, a zoomed regional relations viewer, normal radiology schematics, mini-labs and a 140-question bank with a 30-question mock final. Learners click organs, rotate views, quiz themselves blind and track scores. Dark slate study dashboard, like a flashcard and question-bank trainer.">
+<meta name="claude:search" content="An interactive anatomy final-exam study app with a rotatable 3D translucent body, a zoomed regional relations viewer, normal radiology schematics, mini-labs, a Mix &amp; Match recall drill (typed answers on unlabeled 3D organs, film-to-3D matching, pairs) and a 157-question bank (140 + 17 official practice questions) with a 30-question mock final. Learners click organs, rotate views, quiz themselves blind and track scores. Dark slate study dashboard, like a flashcard and question-bank trainer.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -19,6 +19,7 @@
     <a href="#body">Body &amp; Relations 3D</a>
     <a href="#imaging">Imaging Lab</a>
     <a href="#labs">Mini-Labs</a>
+    <a href="#mix">Mix &amp; Match</a>
     <a href="#drill">Relations Drill</a>
     <a href="#summary">Summary Sheets</a>
   </nav>
@@ -97,19 +98,20 @@
       </div>
       <div class="vp" id="v-body"><div class="tip" id="v-body-tip" hidden></div><div class="zoom-ctl"><button class="zbtn" data-zoom="in" data-vp="body" aria-label="Zoom in"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15 15l5.5 5.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M7 10h6M10 7v6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button><button class="zbtn" data-zoom="out" data-vp="body" aria-label="Zoom out"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15 15l5.5 5.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M7 10h6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div><div class="vp-hint" id="vp-hint">Drag to rotate · scroll/pinch or +/− to zoom · click an organ</div></div>
       <div id="organ-chips" class="row gap wrap chips"></div>
-      <div class="kbd-hint">Keys: <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> rotate ZOOM (<kbd>Shift</kbd> = body) · <kbd>1</kbd>–<kbd>5</kbd> Front/Back/Left/Right/Top · <kbd>+</kbd><kbd>−</kbd> zoom · <kbd>L</kbd> labels · <kbd>S</kbd> spin · <kbd>F</kbd> full screen · <kbd>R</kbd> reset · tap a ZOOM label for its best view (<kbd>Esc</kbd> back)</div>
+      <div class="kbd-hint">Keys: <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> rotate ZOOM (<kbd>Shift</kbd> = body) · <kbd>1</kbd>–<kbd>5</kbd> Front/Back/Left/Right/Top · <kbd>+</kbd><kbd>−</kbd> zoom · <kbd>L</kbd> label mode (Tap / All / Test me) · press and hold ZOOM to peek at all labels · <kbd>S</kbd> spin · <kbd>F</kbd> full screen · <kbd>R</kbd> reset · tap a ZOOM label for its best view (<kbd>Esc</kbd> back)</div>
     </div>
     <div class="right-col">
       <div class="card vp-card">
         <div class="vp-head">
           <h3 id="zoom-title">ZOOM</h3>
-          <label class="switch"><input type="checkbox" id="lbl-toggle" checked><span></span>Labels</label>
+          <div class="seg sm lab-mode" id="lab-mode" role="group" aria-label="Label mode"><button data-lm="tap" title="Labels off; tap a structure to name it">Tap</button><button data-lm="all" title="Show every label">All</button><button data-lm="test" title="A pin lights up: recall, reveal, grade">Test me</button></div>
         </div>
-        <div class="row gap wrap snaps">
+        <div class="row gap wrap snaps zrow">
           <button class="chip" data-zsnap="ant">Front</button><button class="chip" data-zsnap="post">Back</button><button class="chip" data-zsnap="ll">Left</button><button class="chip" data-zsnap="rl">Right</button><button class="chip" data-zsnap="sup">Top</button><button class="chip cut-chip" id="cut-btn" aria-pressed="false" hidden>✂ Cutaway</button>
         </div>
-        <div class="row gap wrap snaps"><span class="muted sm">Relation lens:</span><span id="lens-btns" class="row gap wrap"></span></div>
+        <div class="row gap wrap snaps zrow"><span class="muted sm zrow-lbl">Relation lens:</span><span id="lens-btns" class="row gap wrap"></span></div>
         <div class="vp zoomvp" id="v-zoom"><div id="v-zoom-labels"></div><div class="zoom-ctl"><button class="zbtn" data-zoom="in" data-vp="zoom" aria-label="Zoom in"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15 15l5.5 5.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M7 10h6M10 7v6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button><button class="zbtn" data-zoom="out" data-vp="zoom" aria-label="Zoom out"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15 15l5.5 5.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M7 10h6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div><div class="toast" id="v-zoom-toast"></div><button class="btn sm jump" id="zoom-jump" hidden></button></div>
+        <div class="zpick empty" id="zoom-pick" aria-live="polite"></div>
       </div>
       <div class="card" id="rel-card"></div>
       <button class="btn sm to-body" id="to-body" hidden>↑ Full body</button>
@@ -151,11 +153,22 @@
   <div class="card drill" id="drill-card"></div>
 </section>
 
+<!-- MIX & MATCH -->
+<section id="tab-mix" class="tab" hidden>
+  <div class="row between wrap gap">
+    <div><h2>Mix &amp; Match</h2><p class="muted">Unlabeled 3D, typed answers, films, pairs and the tricky look-alikes. Misses come back in Weak spots.</p></div>
+    <div class="mix-score muted sm" id="mix-score"></div>
+  </div>
+  <div class="chips mix-lec" id="mix-lec"></div>
+  <div class="seg scroll mix-mode" id="mix-mode"></div>
+  <div class="card mix-card" id="mix-card"></div>
+</section>
+
 <!-- QUIZ -->
 <section id="tab-quiz" class="tab" hidden>
   <div class="card quiz-setup" id="quiz-setup">
     <div class="row between wrap gap">
-      <h2>Question Bank · 140</h2>
+      <h2>Question Bank · 157</h2>
       <div class="seg" id="q-mode"><button data-m="practice" class="on">Practice</button><button data-m="mock">30-Q Mock Final</button></div>
     </div>
     <div id="q-practice-opts">
@@ -196,6 +209,7 @@
 <script src="js/imaging.js"></script>
 <script src="js/labs.js"></script>
 <script src="js/quiz.js"></script>
+<script src="js/mix.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

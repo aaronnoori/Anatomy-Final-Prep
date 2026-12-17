@@ -384,6 +384,7 @@
         }
         x.putImageData(id, 0, 0);
         RASTER[key] = c.toDataURL("image/jpeg", 0.88);
+        document.querySelectorAll(`.vthumb[data-film="${key}"] .vt-base`).forEach((g) => { g.innerHTML = `<image href="${RASTER[key]}" x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="none"/>`; });
         if (st.key === key) { const g = document.getElementById("film-base"); if (g) g.innerHTML = `<image href="${RASTER[key]}" x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="none"/>`; }
       } catch (e) { /* keep the vector film */ }
     };
@@ -464,5 +465,24 @@
     document.querySelectorAll("#img-mode button").forEach((c) => c.classList.toggle("on", c.dataset.mode === "explore"));
     renderFilm(); renderSide();
   }
-  M.Imaging = { open, init, stats: () => st.stats, FILMS };
+  /* Unlabeled film preview for image-based bank questions: no names, an arrow marks the region asked about */
+  function thumb(el, film, hot) {
+    const f = FILMS[film]; if (!el || !f) return;
+    const [, , W, H] = f.vb.split(" ").map(Number), draw = typeof f.draw === "function" ? f.draw() : f.draw;
+    const h = hot && f.hot.find((x) => x[0] === hot);
+    el.classList.add("vthumb"); el.dataset.film = film;
+    el.innerHTML = `<svg viewBox="${f.vb}" role="img" aria-label="Unlabeled ${esc(f.title.split(" (")[0])} image${h ? " with an arrow marking one structure" : ""}"><g class="vt-base">${RASTER[film] ? `<image href="${RASTER[film]}" x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="none"/>` : DEFS + draw}</g>${h ? `<path class="vt-hot" d="${h[2]}"/>` : ""}<g class="vt-arrow"></g></svg>`;
+    if (!RASTER[film]) rasterize(film, draw, W, H);
+    if (!h) return;
+    const p = el.querySelector(".vt-hot"); let b; try { b = p.getBBox(); } catch (e) { return; }
+    if (!b || !b.width) return;
+    // tip on the region's edge nearest the (clear) label spot; tail pushed outward from there
+    const lx = h[3], ly = h[4], tx = Math.min(Math.max(lx, b.x + 4), b.x + b.width - 4), ty = Math.min(Math.max(ly, b.y + 4), b.y + b.height - 4);
+    let dx = lx - tx, dy = ly - ty; const L = Math.hypot(dx, dy) || 1; if (L < 6) { dx = 1; dy = -0.6; } else { dx /= L; dy /= L; }
+    const k = Math.hypot(dx, dy); dx /= k; dy /= k; const len = Math.min(W, H) * 0.16;
+    const x2 = tx + dx * 3, y2 = ty + dy * 3, x1 = Math.min(W - 6, Math.max(6, tx + dx * len)), y1 = Math.min(H - 6, Math.max(6, ty + dy * len));
+    const ang = Math.atan2(y2 - y1, x2 - x1), hw = 9, hl = 15, pt = (a, r) => `${(x2 - Math.cos(ang) * hl + Math.cos(a) * r).toFixed(1)},${(y2 - Math.sin(ang) * hl + Math.sin(a) * r).toFixed(1)}`;
+    el.querySelector(".vt-arrow").innerHTML = `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${(x2 - Math.cos(ang) * hl).toFixed(1)}" y2="${(y2 - Math.sin(ang) * hl).toFixed(1)}"/><polygon points="${x2.toFixed(1)},${y2.toFixed(1)} ${pt(ang + Math.PI / 2, hw)} ${pt(ang - Math.PI / 2, hw)}"/>`;
+  }
+  M.Imaging = { open, init, thumb, stats: () => st.stats, FILMS };
 })();

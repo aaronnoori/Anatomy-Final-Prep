@@ -67,9 +67,9 @@
     chiasm:     { name: "Optic chiasm", color: "#e2e8f0", body: false, parts: [{ b: { p: [0, 15.74, 0.36], s: [0.3, 0.03, 0.06] } }] },
     pituitary:  { name: "Pituitary gland", color: "#facc15", parts: [{ e: { p: [0, 15.62, 0.22], s: [0.09, 0.07, 0.08] } }], org: "pituitary" },
     sella:      { name: "Sella turcica (sphenoid)", color: "#cbd5e1", body: false, parts: [{ b: { p: [0, 15.52, 0.22], s: [0.32, 0.06, 0.26] } }], bone: true },
-    spinalcord: { name: "Spinal cord", color: "#c4b5fd", parts: [{ t: { pts: [[0, 15.2, -0.3], [0, 14.5, -0.38], [0, 13.6, -0.62], [0, 12.2, -0.9], [0, 11.0, -0.9], [0, 10.27, -0.72]], rad: 0.07 } }], org: "spinalcord" },
-    cauda:      { name: "Filum terminale / cauda equina", color: "#ddd6fe", body: false, parts: [{ t: { pts: [[0, 10.27, -0.72], [0, 9.3, -0.72], [0, 8.3, -0.7], [0, 7.6, -0.6]], rad: 0.025 } }] },
-    vertebrae:  { name: "Vertebral column", color: "#e2e8f0", bone: true, parts: [] },
+    spinalcord: { name: "Spinal cord", color: "#c4b5fd", parts: [{ g: "spinalcord" }], org: "spinalcord" },
+    cauda:      { name: "Cauda equina & filum terminale", color: "#ddd6fe", body: false, parts: [{ g: "cauda" }] },
+    vertebrae:  { name: "Vertebral column", color: "#e2e8f0", bone: true, vc: true, parts: [{ g: "vertebrae" }] },
     larynx:     { name: "Larynx (thyroid & cricoid cartilages)", color: "#5eead4", vc: true, vcAbs: true, dbl: true, parts: [{ g: "larynx" }], org: "trachea" },
     trachea:    { name: "Trachea (C-shaped rings) & main bronchi", color: "#67e8f9", vc: true, vcAbs: true, parts: [{ g: "trachea" }], org: "trachea" },
     thyroid:    { name: "Thyroid gland", color: "#fb923c", parts: [{ g: "thyroid" }], org: "thyroid" },
@@ -127,13 +127,6 @@
     clavicles:  { name: "Clavicles", color: "#e2e8f0", bone: true, parts: [{ t: { pts: [[-0.12, 13.6, 0.98], [-0.7, 13.72, 0.9], [-1.2, 13.86, 0.55], [-1.5, 13.92, 0.15]], rad: 0.055 } }, { t: { pts: [[0.12, 13.6, 0.98], [0.7, 13.72, 0.9], [1.2, 13.86, 0.55], [1.5, 13.92, 0.15]], rad: 0.055 } }] },
     sternum:    { name: "Sternum", color: "#e2e8f0", bone: true, parts: [{ b: { p: [0, 12.45, 1.08], s: [0.3, 1.9, 0.08] } }] }
   };
-  // vertebral bodies
-  const vb = S.vertebrae.parts;
-  Object.entries(VL).forEach(([k, y]) => {
-    const z = k[0] === "C" ? -0.15 : k[0] === "T" ? -0.6 : -0.42;
-    vb.push({ b: { p: [0, y, z], s: [0.3, k[0] === "C" ? 0.11 : k[0] === "T" ? 0.2 : 0.28, 0.28] } });
-  });
-  vb.push({ b: { p: [0, 8.2, -0.55], s: [0.5, 0.7, 0.25], r: [0.35, 0, 0] } });
   for (let n = 1; n <= 12; n++) {
     const [l, r] = ribPts(n);
     const target = n >= 11 ? S.ribs1112.parts : S.ribs.parts;
@@ -484,6 +477,50 @@
     ["Into which heart chamber do the pulmonary veins drain?", "Left atrium", ["Right atrium", "Left ventricle", "Right ventricle"]]
   ];
 
+  // Short on-model labels (full names stay on the card below the ZOOM view)
+  const SHORT = {
+    skull: "Skull", brain: "Cerebrum", cerebellum: "Cerebellum", brainstem: "Brainstem", hypothal: "Hypothalamus", chiasm: "Optic chiasm", pituitary: "Pituitary",
+    sella: "Sella turcica", spinalcord: "Spinal cord", cauda: "Cauda equina", vertebrae: "Vertebrae", larynx: "Larynx", trachea: "Trachea", thyroid: "Thyroid",
+    parathyroids: "Parathyroids", esophagus: "Esophagus", rlung: "R lung", llung: "L lung", bronchi: "Bronchi", heart: "Heart", coronary: "Coronaries",
+    pulmveins: "Pulm. veins", hi_wall: "Myocardium", hi_ra: "RA", hi_rv: "RV", hi_la: "LA", hi_lv: "LV", hi_tri: "Tricuspid", hi_mit: "Mitral",
+    hi_pap: "Papillary m.", hi_semi: "Semilunar valves", ra_mark: "RA (R border)", lv_mark: "LV (L border)", aorta: "Aorta", svc: "SVC", ivc: "IVC",
+    pulmtrunk: "Pulm. trunk", trunks: "Celiac · SMA · IMA", diaphragm: "Diaphragm", liver: "Liver", gallbladder: "Gallbladder", stomach: "Stomach",
+    spleen: "Spleen", pancreas: "Pancreas", duodenum: "Duodenum", rkidney: "R kidney", rhilum: "R hilum", lkidney: "L kidney", lhilum: "L hilum",
+    radrenal: "R suprarenal", ladrenal: "L suprarenal", ureters: "Ureters", smallint: "Small int.", largeint: "Colon", bladder: "Bladder",
+    pubis: "Pubic symphysis", pelvis: "Iliac crest", prostate: "Prostate", testes: "Testes", vas: "Ductus deferens", uterus: "Uterus",
+    ovaries: "Ovaries & tubes", ribs: "Ribs", ribs1112: "Ribs 11–12", clavicles: "Clavicles", sternum: "Sternum"
+  };
+  Object.entries(SHORT).forEach(([k, v]) => { if (S[k]) S[k].short = v; });
+
+  // "Top 5" per organ: the relations and clues Dr. Ettarh stressed most (end-of-course review + slides)
+  const TOP5 = {
+    brain: ["Brainstem order, top → bottom: midbrain → pons → medulla (medulla meets the cord at the foramen magnum)", "Cerebellum sits DORSAL to the pons, over the 4th ventricle; damage → ataxia", "Corpus callosum front → back: rostrum, genu, body, splenium", "Cerebrum: gray matter OUTSIDE, white inside (the cord is the opposite)", "CSF: choroid plexus → lateral → 3rd → cerebral aqueduct → 4th → subarachnoid space"],
+    pituitary: ["Sits in the sella turcica; OPTIC CHIASM directly above → tumor = bitemporal hemianopia", "Posterior lobe = NERVOUS link (tract) → releases ADH + oxytocin", "Anterior lobe (adenohypophysis) = VASCULAR link (portal veins) → FLAT PiG", "ADH and oxytocin are MADE in the supraoptic + paraventricular nuclei", "Stalk injury → ↓ADH → diabetes insipidus"],
+    spinalcord: ["Cord ends at L1–L2 (conus medullaris); filum terminale to the coccyx", "Iliac crest = L4 → lumbar puncture at L3–L4 / L4–L5", "H-shaped GRAY inside, WHITE outside; central canal in the middle (CSF)", "Posterior ramus → intrinsic back muscles + skin of the back", "Dorsal root and dorsal root ganglion are sensory only"],
+    thyroid: ["TRACHEA lies directly POSTERIOR to the thyroid (the classic question)", "Esophagus is further back, behind the trachea", "H-shaped: 2 lobes + isthmus over the anterior trachea", "Parathyroids on the POSTERIOR thyroid → tetany if removed", "Calcitonin ↓Ca²⁺ · PTH ↑Ca²⁺"],
+    trachea: ["Trachea in FRONT, esophagus BEHIND", "Carina = split into main bronchi at the sternal angle (T4–T5)", "Right main bronchus: shorter, wider, more vertical", "C-shaped cartilage rings, open at the back", "CXR: trachea = dark midline air column"],
+    esophagus: ["HEART lies directly in front → enlarged heart → difficulty swallowing", "Trachea in front (neck); vertebrae behind", "Middle constriction = aortic arch + left main bronchus", "25 cm long → NG tube must pass > 25 cm", "GERD damages the DISTAL esophagus"],
+    heart: ["POSTERIOR = esophagus + thoracic vertebrae", "INFERIOR = diaphragm · SUPERIOR = great vessels, trachea, bronchi", "Right border = RA · left border + apex = LV", "IV drug → RA first · inhaled gas → LA first", "LAD in the anterior interventricular sulcus = 'widowmaker' · mitral heard at 5th left ICS, MCL"],
+    rlung: ["3 lobes, 2 fissures (horizontal + oblique)", "Medial: heart, SVC, IVC", "Lung edge rib 6 · 8 · T10 → pleura rib 8 · 10 · T12 (2-rib rule)", "9th ICS mid-axillary → pleural cavity, NOT lung", "Visceral pleura covers the lung surface, into the fissures"],
+    llung: ["2 lobes, 1 oblique fissure, cardiac notch, lingula", "AORTA is a medial relation of the LEFT lung only", "Medial: heart, aorta, esophagus", "Inferior: left dome of the diaphragm (fundus, spleen below)", "Costal, mediastinal, diaphragmatic = parietal pleura regions"],
+    diaphragm: ["Heart sits on its central part", "Right dome → liver below · left dome → stomach fundus + spleen below", "Gastric air bubble under the LEFT dome on CXR", "Main muscle of quiet inspiration", "D in the stomach bed 'DSK PTS'"],
+    liver: ["LIVER is ANTERIOR to the RIGHT kidney (not the left) and pushes it lower", "Superior = diaphragm (right dome)", "Gallbladder on its inferior surface", "Largest visceral organ, right upper quadrant", "Celiac trunk supplies it"],
+    gallbladder: ["Fundus surface marking: 9th right costal cartilage at the MCL", "Under the inferior surface of the liver", "Bile duct + pancreatic duct → ampulla → 2nd part of duodenum", "Pear-shaped: fundus, body, neck", "Drains via the cystic duct"],
+    stomach: ["Stomach bed 'DSK PTS': Diaphragm, Spleen, L Kidney, Pancreas, Transverse colon, L Suprarenal", "Left kidney lies BEHIND the stomach", "Fundus = dome above the cardiac notch, holds the gas bubble", "Left upper quadrant · celiac trunk", "Posterior ulcer → pancreas at risk"],
+    spleen: ["Left upper quadrant, under the left dome", "Part of the stomach bed", "Anterior relation of the LEFT kidney", "Tail of the pancreas reaches it", "Celiac trunk supplies it"],
+    pancreas: ["Lies BEHIND the stomach (stomach bed)", "Head inside the duodenal C-loop", "Ducts open into the 2nd part of the duodenum", "Islets: insulin ↓glucose (lack = diabetes mellitus)", "Anterior to the left kidney, aorta and IVC"],
+    duodenum: ["C-loop around the head of the pancreas", "2nd part receives the bile + pancreatic ducts", "3rd part crosses in FRONT of the aorta, IVC and spine", "10 inches, 4 parts", "Celiac + SMA supply"],
+    rkidney: ["LIVER lies in front → right kidney sits LOWER", "Ribs 11 and 12 behind", "Suprarenal gland on the superomedial pole", "T12–L3", "Medulla = pyramids (loops of Henle) deep to the cortex"],
+    lkidney: ["Lies BEHIND the stomach (stomach bed)", "Anterior: stomach, pancreas, spleen, intestines, NOT the liver", "Ribs 11 and 12 behind", "Higher than the right kidney", "Renal vein → IVC; left testicular vein drains into it"],
+    adrenals: ["Superomedial pole of each kidney, separated by a fascial septum", "Glomerulosa = aldosterone (Na⁺/K⁺, salt)", "Fasciculata = cortisol (sugar) · reticularis = androgens (sex)", "Medulla = epinephrine + norepinephrine", "Left gland behind the stomach; right behind the liver"],
+    smallint: ["Ileum: final + longest (~60%), Peyer's patches, upper pelvis", "Jejunum ~40%: plicae circulares (feathery on barium)", "Small intestine is SUPERIOR to the bladder", "No haustra (the colon has them)", "Celiac + SMA supply"],
+    largeint: ["Teniae coli → haustra; epiploic appendages = fat pouches on the outside", "Haustra identify the colon on contrast films", "Rectum lies POSTERIOR to the bladder", "Ascending (right) → transverse → descending (left) → sigmoid → rectum", "SMA (proximal) + IMA (distal colon)"],
+    bladder: ["ANTERIOR = pubic symphysis", "POSTERIOR = rectum (uterus in between in females)", "SUPERIOR = small intestine", "INFERIOR = prostate (male)", "Detrusor smooth muscle; urethra 8 in (male) vs 2 in"],
+    prostate: ["Directly INFERIOR to the bladder", "Prostatic urethra passes through it", "Rectum behind it", "Pubic symphysis in front", "Links the reproductive tract to the urinary tract"],
+    testes: ["Hydrocele = fluid in the tunica vaginalis (glows)", "Varicocele mostly LEFT: left testicular vein → left renal vein", "Tubules → rete testis → efferent ductules → epididymis → ductus deferens", "Spermatic cord: ductus deferens, testicular artery, pampiniform plexus", "Tunica albuginea sends septa inward"],
+    uterus: ["Uterus sits BETWEEN the bladder (front) and rectum (back)", "Site of implantation and gestation", "Suspensory ligament → lateral pelvic wall, carries ovarian vessels", "Ovarian ligament → uterus · mesovarium → broad ligament", "Follicle → estrogen (FSH) · corpus luteum → progesterone (LH)"]
+  };
+
   window.MBS = window.MBS || {};
-  Object.assign(window.MBS, { STRUCT: S, ORGANS: O, DRILL, VL, torsoR, PROFILE });
+  Object.assign(window.MBS, { STRUCT: S, ORGANS: O, DRILL, VL, torsoR, PROFILE, TOP5 });
 })();
