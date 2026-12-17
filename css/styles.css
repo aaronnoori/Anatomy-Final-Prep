@@ -270,7 +270,6 @@ html.light .vp{box-shadow:inset 0 0 0 1px var(--hi),inset 0 -40px 80px -50px rgb
 /* layout: keep the body viewer pinned beside ZOOM + relations on desktop */
 @media(min-width:901px){
   .body-grid{align-items:start}
-  .body-grid>.vp-card{position:sticky;top:76px}
   #v-body.vp{height:clamp(340px,calc(100vh - 400px),640px);min-height:340px}
   .body-grid>.vp-card .chips{max-height:76px;overflow-y:auto;padding-right:4px}
 }
@@ -360,3 +359,55 @@ a{color:var(--acc)}
 .bp-leg span i{width:8px;height:8px;border-radius:2px;background:var(--c);flex:none}
 .bp-leg b{margin-left:auto}
 .bp-note{margin:8px 0 0;font-size:12px}
+
+.to-body{position:fixed;right:14px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:60;border-radius:999px;box-shadow:var(--sh);background:var(--acc);color:var(--accink);border-color:var(--acc2)}
+@media(min-width:901px){.to-body{display:none!important}}
+
+/* review queue + open-in-3D + shortcuts */
+.review-card{margin:16px 0}
+.rv-list{display:flex;flex-direction:column;gap:6px}
+.rv-item{display:flex;gap:8px;align-items:center}
+.rv-go{flex:1;text-align:left;background:var(--card2);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:7px 10px;font:500 13.5px Inter,sans-serif;cursor:pointer}
+.rv-go:hover{border-color:var(--acc)}
+.rv-n{color:var(--acc)}
+.open3d{border-color:var(--acc);color:var(--acc)}
+.kbd-hint{font-size:12px;color:var(--mut)}
+.kbd-hint kbd{font:600 11px ui-monospace,monospace;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px;background:var(--card2);color:var(--ink)}
+@media(max-width:900px){.kbd-hint{display:none}}
+
+/* pin the body card only where the whole card fits on screen (never on phones/short landscape screens) */
+@media(min-width:901px) and (min-height:760px){.body-grid>.vp-card{position:sticky;top:76px}}
+@media(max-width:900px),(max-height:759px){
+  .body-grid>.vp-card{position:relative!important;top:auto!important}
+  .body-grid>.vp-card .chips{max-height:none!important;overflow:visible!important}
+  .body-grid{align-items:start;row-gap:18px}
+  #organ-chips{position:relative;z-index:2}
+}
+
+/* tap a ZOOM label for its best view */
+#v-zoom-labels .lab{pointer-events:auto;cursor:pointer;transition:opacity .2s,border-color .15s,box-shadow .15s}
+#v-zoom-labels .lab:hover{border-color:var(--acc);box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 25%,transparent)}
+#v-zoom-labels .lab.sel{border-color:var(--acc);background:var(--acc);color:var(--accink);opacity:1}
+#v-zoom-labels.dragging .lab{pointer-events:none}
+#v-zoom-leaders .ld.s{stroke:var(--acc);stroke-opacity:1;stroke-width:1.6}
+#v-zoom-leaders .ld.s.dot{fill:var(--acc)}
+#v-zoom-toast.long{font-size:12.5px;font-weight:600;max-width:calc(100% - 24px);white-space:normal;text-align:center;line-height:1.35}
+
+/* question bank: one-at-a-time / list layout */
+.seg.sm button{min-height:36px;padding:0 12px;font-size:13px}
+.qlist{display:flex;flex-direction:column;gap:14px;margin-top:12px}
+.qlist .qcard{margin:0}
+#quiz-setup+#quiz-run{margin-top:14px}
+
+/* leader lines: higher contrast with a soft halo so they read over organs */
+#v-zoom-leaders .halo{fill:none;stroke:var(--bg);stroke-opacity:.6;stroke-width:3.6;stroke-linejoin:round;stroke-linecap:round}
+#v-zoom-leaders .halo.d{stroke-opacity:.12}
+#v-zoom-leaders .ld{stroke:var(--ink);stroke-opacity:.82;stroke-width:1.3;stroke-linejoin:round}
+#v-zoom-leaders .ld.f{stroke:var(--acc);stroke-opacity:1;stroke-width:1.6}
+#v-zoom-leaders .ld.d{stroke-opacity:.18}
+#v-zoom-leaders .dot{fill:var(--ink);fill-opacity:1;stroke:var(--bg);stroke-opacity:1;stroke-width:1.6}
+#v-zoom-leaders .dot.f,#v-zoom-leaders .ld.s.dot{fill:var(--acc)}
+#v-zoom-leaders .dot.d{fill-opacity:.25;stroke-opacity:.25}
+#v-zoom-leaders .ld.bh:not(.dot){stroke-dasharray:3 3}
+#v-zoom-leaders .dot.bh{fill:var(--bg);stroke:var(--ink);stroke-width:1.4}
+#v-zoom-leaders .dot.bh.f{stroke:var(--acc)}

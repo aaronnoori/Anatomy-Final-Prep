@@ -9,11 +9,12 @@
   const get = (k, d) => { try { return JSON.parse(localStorage.getItem("mbs5130." + k)) ?? d; } catch (e) { return d; } };
   const put = (k, v) => { try { localStorage.setItem("mbs5130." + k, JSON.stringify(v)); } catch (e) {} };
   const byId = Object.fromEntries(Q.map((q) => [q.id, q]));
-  const S = { stats: get("qstats", {}), sess: { ok: 0, n: 0 }, filt: new Set(Object.keys(SYS)), mode: "practice", run: null };
+  const S = { stats: get("qstats", {}), sess: { ok: 0, n: 0 }, filt: new Set(Object.keys(SYS)), mode: "practice", run: null, view: get("qview", "one") === "list" ? "list" : "one" };
 
   function record(id, ok) {
     const s = (S.stats[id] = S.stats[id] || { n: 0, ok: 0, last: null, flag: false });
     s.n++; if (ok) s.ok++; s.last = ok; put("qstats", S.stats);
+    M.Review && M.Review.mark("q:" + id, ok);
     S.sess.n++; if (ok) S.sess.ok++; header();
   }
   function header() {
@@ -38,10 +39,18 @@
 
   /* ---------- practice ---------- */
   function startPractice() {
-    const list = shuffle(pool()); if (!list.length) { $("q-count").textContent = "No questions match those filters."; return; }
-    S.run = { kind: "practice", list: list.map((q) => ({ id: q.id, order: shuffle([0, 1, 2, 3, 4]), pick: null })), i: 0, ok: 0, n: 0 };
-    $("quiz-setup").hidden = true; renderRun();
+    const list = shuffle(pool()); S.hintOpen = null;
+    if (!list.length) { S.run = null; $("quiz-run").innerHTML = `<div class="card muted">No questions match those filters.</div>`; return; }
+    S.run = { kind: "practice", list: list.map((q) => ({ id: q.id, order: shuffle([0, 1, 2, 3, 4]), pick: null })), i: 0, ok: 0, n: 0, shown: 20 };
+    renderRun();
   }
+  // practice starts as soon as the bank opens and re-deals whenever a filter changes (no Start button)
+  function refresh() {
+    renderFilters(); renderView();
+    if (S.mode === "practice" && !(S.run && S.run.review)) { $("quiz-setup").hidden = false; startPractice(); }
+  }
+  function renderView() { document.querySelectorAll("#q-view button").forEach((x) => x.classList.toggle("on", x.dataset.v === S.view)); }
+  const hintOn = (q) => (S.view === "list" ? S.hintOpen === q.id : !!S.hintOpen);
   function qBlock(item, idx, total, reveal) {
     const q = byId[item.id]; const sys = SYS[q.sys]; const fl = S.stats[q.id] && S.stats[q.id].flag;
     const opts = item.order.map((oi, k) => {
@@ -50,33 +59,53 @@
       return `<button class="${cls}" data-k="${k}" ${reveal ? "disabled" : ""}><span class="let">${LET[k]}</span><span>${esc(q.opts[oi])}</span></button>`;
     }).join("");
     const correctLetter = LET[item.order.indexOf(q.ans)];
+    const org3d = reveal && item.order[item.pick] !== q.ans && M.Links ? M.Links.qOrgan(q) : null;
+    const open3d = org3d ? `<button class="btn sm open3d" data-open3d="${org3d}" data-lens="${M.Links.lensFor(q, org3d)}">🧊 Open ${esc(M.ORGANS[org3d].name.split(" (")[0])} in 3D${M.Links.lensFor(q, org3d) !== "All" ? " · " + M.Links.lensFor(q, org3d) + " lens" : ""} →</button>` : "";
     return `<div class="card qcard">
       <div class="qmeta"><span class="pill" style="--c:${sys.color}">${sys.lec} · ${sys.name}</span><span>Q ${idx + 1} of ${total}</span><span>${TAGS[q.tag]}</span><button class="btn sm ghost flag${fl ? " on" : ""}" data-flag="${q.id}" style="margin-left:auto">${fl ? "★ Flagged" : "☆ Flag"}</button></div>
       <div class="qstem">${esc(q.q)}</div>
-      ${S.run && S.run.kind === "practice" && M.Links && M.Links.qOrgan(q) ? `<div class="hint3d"><button class="btn sm ghost" data-hint3d="${q.id}">${S.hintOpen ? "Hide 3D hint" : "🧊 3D hint"}</button>${S.hintOpen ? `<div class="mini3d" id="mini3d"><span class="mini-cap">Drag to rotate · ${esc(M.ORGANS[M.Links.qOrgan(q)].name)} and neighbours</span></div>` : ""}</div>` : ""}
+      ${S.run && S.run.kind === "practice" && M.Links && M.Links.qOrgan(q) ? `<div class="hint3d"><button class="btn sm ghost" data-hint3d="${q.id}">${hintOn(q) ? "Hide 3D hint" : "🧊 3D hint"}</button>${hintOn(q) ? `<div class="mini3d" id="mini3d"><span class="mini-cap">Drag to rotate · ${esc(M.ORGANS[M.Links.qOrgan(q)].name)} and neighbours</span></div>` : ""}</div>` : ""}
       <div class="qopts" style="display:flex;flex-direction:column;gap:8px">${opts}</div>
-      ${reveal ? `<div class="exp"><b class="${item.pick !== null && item.order[item.pick] === q.ans ? "good" : "bad"}">${item.pick === null ? "Not answered." : item.order[item.pick] === q.ans ? "Correct." : "Incorrect."}</b> Answer: <b>${correctLetter}. ${esc(q.opts[q.ans])}</b><br>${esc(q.exp)}</div>` : ""}
+      ${reveal ? `<div class="exp"><b class="${item.pick !== null && item.order[item.pick] === q.ans ? "good" : "bad"}">${item.pick === null ? "Not answered." : item.order[item.pick] === q.ans ? "Correct." : "Incorrect."}</b> Answer: <b>${correctLetter}. ${esc(q.opts[q.ans])}</b><br>${esc(q.exp)}${open3d ? `<div class="mt">${open3d}</div>` : ""}</div>` : ""}
     </div>`;
   }
-  function renderRun() { renderRun0(); const el = $("mini3d"); if (el && S.run && S.run.kind === "practice") { const it = S.run.list[S.run.i]; const k = it && M.Links.qOrgan(byId[it.id]); if (k && M.Body3D && M.Body3D.mini) M.Body3D.mini(el, k); } }
+  function mountMini(qid) { const el = $("mini3d"); const k = el && qid && M.Links.qOrgan(byId[qid]); if (k && M.Body3D && M.Body3D.mini) M.Body3D.mini(el, k); }
+  function renderRun() {
+    renderRun0();
+    if (S.run && S.run.kind === "practice") { if (S.view === "list") mountMini(S.hintOpen); else { const it = S.run.list[S.run.i]; mountMini(it && it.id); } }
+  }
+  const progText = (r) => `${r.review ? "Review" : "Practice"} · ${r.ok}/${r.n} correct`;
+  function renderList() {
+    const r = S.run; const root = $("quiz-run"); const left = r.list.length - r.shown;
+    root.innerHTML = `<div class="row between wrap gap"><span class="muted" id="q-prog">${progText(r)} · ${r.list.length} questions</span>${r.review ? `<button class="btn sm ghost" id="q-quit">End review</button>` : `<button class="btn sm ghost" id="q-shuffle">↻ Reshuffle</button>`}</div>
+      <div class="qlist">${r.list.slice(0, r.shown).map((it, i) => `<div class="qwrap" data-qi="${i}">${qBlock(it, i, r.list.length, it.pick !== null)}</div>`).join("")}</div>
+      ${left > 0 ? `<div class="qnav"><button class="btn" id="q-more">Show ${Math.min(20, left)} more · ${left} left</button></div>` : ""}`;
+  }
+  function renderCard(i) { // re-render one list card in place so the page doesn't jump
+    const r = S.run, w = document.querySelector(`.qwrap[data-qi="${i}"]`); if (!w) return renderRun();
+    w.innerHTML = qBlock(r.list[i], i, r.list.length, r.list[i].pick !== null);
+    const pg = $("q-prog"); if (pg) pg.textContent = `${progText(r)} · ${r.list.length} questions`;
+    if (S.hintOpen === r.list[i].id) mountMini(S.hintOpen);
+  }
   function renderRun0() {
     const r = S.run; const root = $("quiz-run");
     if (r.kind === "practice") {
+      if (S.view === "list") return renderList();
       if (r.i >= r.list.length) return practiceDone();
       const item = r.list[r.i]; const rev = item.pick !== null;
-      root.innerHTML = `<div class="row between wrap gap"><span class="muted">Practice · ${r.ok}/${r.n} correct</span><button class="btn sm ghost" id="q-quit">End practice</button></div>
+      root.innerHTML = `<div class="row between wrap gap"><span class="muted">${progText(r)}</span>${r.review ? `<button class="btn sm ghost" id="q-quit">End review</button>` : `<button class="btn sm ghost" id="q-shuffle">↻ Reshuffle</button>`}</div>
         ${qBlock(item, r.i, r.list.length, rev)}
         <div class="qnav"><span class="muted sm">Keys: A–E to answer · Enter for next</span>${rev ? `<button class="btn primary" id="q-next">${r.i === r.list.length - 1 ? "Finish" : "Next question →"}</button>` : ""}</div>`;
     } else mockRender();
   }
   function practiceDone() {
     const r = S.run;
-    $("quiz-run").innerHTML = `<div class="card"><h2>Practice complete</h2><div class="big">${r.ok}/${r.n}</div><p class="muted">${r.n ? Math.round((r.ok / r.n) * 100) : 0}% correct. Missed questions are saved under "Missed before".</p><div class="row gap"><button class="btn primary" id="q-again">New practice set</button></div></div>`;
+    $("quiz-run").innerHTML = `<div class="card"><h2>Practice complete</h2><div class="big">${r.ok}/${r.n}</div><p class="muted">${r.n ? Math.round((r.ok / r.n) * 100) : 0}% correct. Missed questions are saved under "Missed before".</p><div class="row gap"><button class="btn primary" id="q-again">${r.review ? "Back to the bank" : "New practice set"}</button></div></div>`;
   }
-  function answerPractice(k) {
-    const r = S.run; const item = r.list[r.i]; if (item.pick !== null) return;
+  function answerPractice(k, at) {
+    const r = S.run; const i = at == null ? r.i : at; const item = r.list[i]; if (!item || item.pick !== null) return;
     item.pick = k; const ok = item.order[k] === byId[item.id].ans; r.n++; if (ok) r.ok++;
-    record(item.id, ok); renderRun();
+    record(item.id, ok); if (at == null) renderRun(); else renderCard(i);
   }
 
   /* ---------- mock final ---------- */
@@ -96,7 +125,7 @@
   function startMock() {
     const qs = buildMock();
     S.run = { kind: "mock", list: qs.map((q) => ({ id: q.id, order: shuffle([0, 1, 2, 3, 4]), pick: null })), i: 0, submitted: false, confirm: false, t0: Date.now() };
-    $("quiz-setup").hidden = true; renderRun();
+    $("quiz-setup").hidden = true; S.hintOpen = null; renderRun();
   }
   function mockRender() {
     const r = S.run; const root = $("quiz-run"); const item = r.list[r.i];
@@ -130,27 +159,37 @@
 
   /* ---------- events ---------- */
   function init() {
-    renderFilters(); header();
+    header(); refresh();
     $("q-filters").addEventListener("click", (e) => {
       const b = e.target.closest("[data-f]"); if (!b) return; const f = b.dataset.f; const all = S.filt.size === Object.keys(SYS).length;
       if (f === "all") S.filt = new Set(Object.keys(SYS));
       else if (all) S.filt = new Set([f]);
       else { S.filt.has(f) ? S.filt.delete(f) : S.filt.add(f); if (!S.filt.size) S.filt = new Set(Object.keys(SYS)); }
-      renderFilters();
+      refresh();
     });
-    ["q-pool", "q-tag"].forEach((id) => $(id).addEventListener("change", renderFilters));
+    ["q-pool", "q-tag"].forEach((id) => $(id).addEventListener("change", refresh));
     $("q-mode").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; setMode(b.dataset.m); });
-    $("q-start").addEventListener("click", startPractice);
+    $("q-view").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-v]"); if (!b || b.dataset.v === S.view) return;
+      S.view = b.dataset.v; put("qview", S.view); renderView(); S.hintOpen = null;
+      if (S.run && S.run.kind === "practice") { const r = S.run; if (S.view === "list") r.shown = Math.max(20, Math.ceil((r.i + 1) / 20) * 20); else { const j = r.list.findIndex((x) => x.pick === null); r.i = j < 0 ? r.list.length : j; } renderRun(); }
+    });
     $("m-start").addEventListener("click", startMock);
     $("quiz-run").addEventListener("click", (e) => {
       const b = e.target.closest("button"); if (!b) return; const r = S.run;
-      if (b.dataset.hint3d) { S.hintOpen = !S.hintOpen; renderRun(); return; }
+      if (b.dataset.open3d) { M.Body3D.open(b.dataset.open3d, b.dataset.lens); return; }
+      if (b.dataset.hint3d) {
+        if (S.view === "list") { const prev = S.hintOpen; S.hintOpen = prev === b.dataset.hint3d ? null : b.dataset.hint3d; [prev, S.hintOpen].forEach((id) => { const i = id && r && r.list.findIndex((x) => x.id === id); if (typeof i === "number" && i >= 0) renderCard(i); }); }
+        else { S.hintOpen = S.hintOpen ? null : b.dataset.hint3d; renderRun(); }
+        return;
+      }
       if (b.dataset.flag) { const on = toggleFlag(b.dataset.flag); b.classList.toggle("on", on); b.textContent = on ? "★ Flagged" : "☆ Flag"; return; }
-      if (b.id === "q-quit") { S.run = null; $("quiz-run").innerHTML = ""; $("quiz-setup").hidden = false; renderFilters(); return; }
-      if (b.id === "q-again") { $("quiz-setup").hidden = false; $("quiz-run").innerHTML = ""; S.run = null; renderFilters(); return; }
+      if (b.id === "q-quit" || b.id === "q-again") { S.run = null; $("quiz-run").innerHTML = ""; $("quiz-setup").hidden = false; refresh(); return; }
+      if (b.id === "q-shuffle") { startPractice(); return; }
+      if (b.id === "q-more") { r.shown += 20; renderRun(); return; }
       if (b.id === "m-new") return startMock();
       if (!r) return;
-      if (r.kind === "practice") { if (b.dataset.k !== undefined) answerPractice(+b.dataset.k); if (b.id === "q-next") { r.i++; renderRun(); } return; }
+      if (r.kind === "practice") { if (b.dataset.k !== undefined) { const w = b.closest("[data-qi]"); answerPractice(+b.dataset.k, S.view === "list" && w ? +w.dataset.qi : null); } if (b.id === "q-next") { r.i++; renderRun(); } return; }
       if (b.dataset.k !== undefined && !r.submitted) { r.list[r.i].pick = +b.dataset.k; mockRender(); }
       else if (b.dataset.go !== undefined) { r.i = +b.dataset.go; mockRender(); }
       else if (b.id === "m-prev") { r.i--; mockRender(); } else if (b.id === "m-nextq") { r.i++; mockRender(); }
@@ -161,7 +200,7 @@
     document.addEventListener("keydown", (e) => {
       const r = S.run; if (!r || $("tab-quiz").hidden || e.target.matches("input,select,textarea")) return;
       const k = "abcde".indexOf(e.key.toLowerCase()); const n = "12345".indexOf(e.key); const idx = k >= 0 ? k : n;
-      if (r.kind === "practice" && r.i < r.list.length) { if (idx >= 0) answerPractice(idx); else if (e.key === "Enter" && r.list[r.i].pick !== null) { r.i++; renderRun(); } }
+      if (r.kind === "practice" && S.view === "one" && r.i < r.list.length) { if (idx >= 0) answerPractice(idx); else if (e.key === "Enter" && r.list[r.i].pick !== null) { r.i++; renderRun(); } }
       else if (r.kind === "mock" && r.i >= 0) {
         if (idx >= 0 && !r.submitted) { r.list[r.i].pick = idx; mockRender(); }
         else if (e.key === "ArrowRight" && r.i < 29) { r.i++; mockRender(); } else if (e.key === "ArrowLeft" && r.i > 0) { r.i--; mockRender(); }
@@ -171,6 +210,8 @@
   function setMode(m) {
     S.mode = m; document.querySelectorAll("#q-mode button").forEach((x) => x.classList.toggle("on", x.dataset.m === m));
     $("q-practice-opts").hidden = m !== "practice"; $("q-mock-opts").hidden = m !== "mock";
+    if (m === "mock" && S.run && S.run.kind === "practice") { S.run = null; $("quiz-run").innerHTML = ""; }
+    if (m === "practice" && !S.run) refresh();
   }
   function mastery() {
     return Object.entries(SYS).map(([k, s]) => {
@@ -179,6 +220,12 @@
       return { k, s, total: qs.length, seen, acc: n ? Math.round((ok / n) * 100) : null };
     });
   }
-  function resetAll() { S.stats = {}; put("qstats", {}); put("mocks", []); put("mockUsed", []); S.sess = { ok: 0, n: 0 }; header(); renderFilters(); }
-  M.Quiz = { record, init, setMode, mastery, resetAll, header, filterTo: (k) => { S.filt = new Set([k]); renderFilters(); } };
+  function resetAll() { S.stats = {}; put("qstats", {}); put("mocks", []); put("mockUsed", []); S.sess = { ok: 0, n: 0 }; header(); if (S.run && S.run.kind === "practice" && !S.run.review) refresh(); else renderFilters(); }
+  function startReview(ids) {
+    const list = ids.filter((id) => byId[id]); if (!list.length) return;
+    setMode("practice");
+    S.run = { kind: "practice", review: true, list: shuffle(list).map((id) => ({ id, order: shuffle([0, 1, 2, 3, 4]), pick: null })), i: 0, ok: 0, n: 0, shown: 20 }; S.hintOpen = null;
+    $("quiz-setup").hidden = true; renderRun();
+  }
+  M.Quiz = { startReview, record, init, setMode, mastery, resetAll, header, filterTo: (k) => { S.filt = new Set([k]); refresh(); } };
 })();

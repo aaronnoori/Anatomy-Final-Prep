@@ -433,6 +433,7 @@
     if (st.lock) return;
     const s = (st.stats[st.key] = st.stats[st.key] || { ok: 0, n: 0 });
     const ok = id === st.target; s.n++; if (ok) s.ok++; save();
+    M.Review && M.Review.mark("img:" + st.key + ":" + st.target, ok);
     const t = f.hot.find((x) => x[0] === st.target), got = f.hot.find((x) => x[0] === id);
     h.classList.add(ok ? "ok" : "no");
     if (!ok) { const right = $("film").querySelector(`[data-h="${st.target}"]`); right && right.classList.add("ok"); }
@@ -456,5 +457,12 @@
     $("img-side").addEventListener("change", (e) => { if (e.target.id === "img-labels") { st.labels = e.target.checked; renderFilm(); } });
     nextTarget(); renderFilm(); renderSide();
   }
-  M.Imaging = { init, stats: () => st.stats, FILMS };
+  function open(film, hot) {
+    init(); if (!FILMS[film]) return;
+    st.key = film; st.mode = "explore"; st.sel = hot; st.queue = []; nextTarget();
+    document.querySelectorAll("#img-tabs .chip").forEach((c) => c.classList.toggle("on", c.dataset.film === film));
+    document.querySelectorAll("#img-mode button").forEach((c) => c.classList.toggle("on", c.dataset.mode === "explore"));
+    renderFilm(); renderSide();
+  }
+  M.Imaging = { open, init, stats: () => st.stats, FILMS };
 })();

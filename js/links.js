@@ -50,7 +50,13 @@
     const more = M.QUESTIONS.filter((q) => q.sys !== "mus" && !main.includes(q) && hits((q.q + " " + q.opts.join(" ") + " " + (q.exp || "")).toLowerCase(), w) >= 2);
     return main.concat(more);
   }
-  M.Links = { qOrgan, organQs };
+  function lensFor(q, key) {
+    const t = q.q.toLowerCase(), rel = (M.ORGANS[key] || {}).rel || {};
+    const map = [["Posterior", /posterior|behind|back of/], ["Anterior", /anterior|in front/], ["Superior", /superior|above/], ["Inferior", /inferior|below|beneath|under/], ["Medial", /medial/], ["Lateral", /lateral/]];
+    for (const [d, re] of map) if (re.test(t) && rel[d]) return d;
+    return "All";
+  }
+  M.Links = { qOrgan, organQs, lensFor };
 
   /* ---------- 3D tab quick check ---------- */
   const qc = { key: null, deck: [], cur: null, order: null, pick: null, ok: 0, n: 0 };

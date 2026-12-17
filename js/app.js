@@ -41,6 +41,7 @@
     ["#summary", "Summary Sheets", "One-screen review of every lecture, filtered to exam scope."]
   ];
   function renderHome() {
+    M.Review && M.Review.render();
     const SY = Object.values(M.SYS);
     $("blueprint").innerHTML = `<div class="bp-bar" role="img" aria-label="30 questions by system">${SY.map((s) => `<i style="flex:${s.exam};--c:${s.color}" title="${s.lec} ${s.name}: ${s.exam}"></i>`).join("")}</div>
       <div class="bp-leg">${SY.map((s) => `<span><i style="--c:${s.color}"></i>${s.name.replace(" & Reproductive", "/Repro").replace("Cardio-circulatory", "Cardio")} <b>${s.exam}</b></span>`).join("")}</div>

@@ -45,6 +45,7 @@
       <div id="blueprint"></div>
     </div>
   </div>
+  <div class="card review-card" id="review-card"></div>
   <div class="grid3" id="launch-cards"></div>
   <div class="card">
     <div class="row between"><h3>Mastery by system</h3><button class="btn sm ghost" id="reset-all">Reset all progress</button></div>
@@ -96,6 +97,7 @@
       </div>
       <div class="vp" id="v-body"><div class="tip" id="v-body-tip" hidden></div><div class="zoom-ctl"><button class="zbtn" data-zoom="in" data-vp="body" aria-label="Zoom in"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15 15l5.5 5.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M7 10h6M10 7v6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button><button class="zbtn" data-zoom="out" data-vp="body" aria-label="Zoom out"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15 15l5.5 5.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M7 10h6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div><div class="vp-hint" id="vp-hint">Drag to rotate · scroll/pinch or +/− to zoom · click an organ</div></div>
       <div id="organ-chips" class="row gap wrap chips"></div>
+      <div class="kbd-hint">Keys: <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> rotate ZOOM (<kbd>Shift</kbd> = body) · <kbd>1</kbd>–<kbd>5</kbd> Front/Back/Left/Right/Top · <kbd>+</kbd><kbd>−</kbd> zoom · <kbd>L</kbd> labels · <kbd>S</kbd> spin · <kbd>F</kbd> full screen · <kbd>R</kbd> reset · tap a ZOOM label for its best view (<kbd>Esc</kbd> back)</div>
     </div>
     <div class="right-col">
       <div class="card vp-card">
@@ -110,6 +112,7 @@
         <div class="vp zoomvp" id="v-zoom"><div id="v-zoom-labels"></div><div class="zoom-ctl"><button class="zbtn" data-zoom="in" data-vp="zoom" aria-label="Zoom in"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15 15l5.5 5.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M7 10h6M10 7v6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button><button class="zbtn" data-zoom="out" data-vp="zoom" aria-label="Zoom out"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15 15l5.5 5.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M7 10h6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div><div class="toast" id="v-zoom-toast"></div><button class="btn sm jump" id="zoom-jump" hidden></button></div>
       </div>
       <div class="card" id="rel-card"></div>
+      <button class="btn sm to-body" id="to-body" hidden>↑ Full body</button>
       <div class="card qc-card" id="qc-card" hidden></div>
     </div>
   </div>
@@ -161,7 +164,7 @@
       <div class="row gap wrap mt">
         <select id="q-pool" aria-label="Question pool"><option value="all">All questions</option><option value="unseen">Unseen only</option><option value="missed">Missed before</option><option value="flagged">Flagged only</option></select>
         <select id="q-tag" aria-label="Question type"><option value="">Any type</option><option value="rel">Relations</option><option value="img">Imaging</option><option value="vig">Clinical vignettes</option><option value="con">Concepts &amp; features</option></select>
-        <button class="btn primary" id="q-start">Start practice</button>
+        <div class="seg sm" id="q-view" role="group" aria-label="Question layout"><button data-v="one">One at a time</button><button data-v="list">List</button></div>
         <span class="muted" id="q-count"></span>
       </div>
     </div>
@@ -187,6 +190,7 @@
 <script src="js/silhouette.js"></script>
 <script src="js/organs.js"></script>
 <script src="js/links.js"></script>
+<script src="js/review.js"></script>
 <script src="js/body3d.js"></script>
 <script src="js/imaging.js"></script>
 <script src="js/labs.js"></script>
