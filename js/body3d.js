@@ -1,0 +1,517 @@
+/* Dual 360° viewports: full body (left) + regional ZOOM (right). Three.js r128 (global THREE). */
+(function () {
+  const M = window.MBS;
+  const { STRUCT: S, ORGANS: O } = M;
+  const $ = (id) => document.getElementById(id);
+
+  /* ---------- geometry builders ---------- */
+  function v3(a) { return new THREE.Vector3(a[0], a[1], a[2]); }
+  function diaphragmGeo() {
+    const R = 16, SEG = 48, pos = [], idx = [];
+    for (let i = 0; i <= R; i++) {
+      const r = i / R;
+      for (let j = 0; j <= SEG; j++) {
+        const a = (j / SEG) * Math.PI * 2;
+        const x = 1.42 * r * Math.cos(a), z = 0.9 * r * Math.sin(a) - 0.05;
+        const fall = Math.sqrt(Math.max(0, 1 - r * r));
+        const y = 10.5 + (1 - r * r) * 0.5 + fall * (0.28 * Math.exp(-((x + 0.6) ** 2) / 0.3) + 0.16 * Math.exp(-((x - 0.62) ** 2) / 0.3));
+        pos.push(x, y, z);
+      }
+    }
+    for (let i = 0; i < R; i++) for (let j = 0; j < SEG; j++) {
+      const a = i * (SEG + 1) + j, b = a + SEG + 1;
+      idx.push(a, b, a + 1, b, b + 1, a + 1);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(idx); g.computeVertexNormals();
+    return g;
+  }
+  function material(def, mode) {
+    const c = new THREE.Color(def.color);
+    if (def.bone) return new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, transparent: true, opacity: mode === "zoom" ? 0.32 : 0.26, depthWrite: false });
+    if (def.ghost) return new THREE.MeshStandardMaterial({ color: c, transparent: true, opacity: 0.07, depthWrite: false, side: THREE.DoubleSide });
+    const op = def.glass ? def.glass : 0.96;
+    c.offsetHSL(0, 0.14, -0.02);
+    const m = new THREE.MeshPhysicalMaterial({ vertexColors: !!def.vc, color: c, emissive: c, emissiveIntensity: 0.24, roughness: 0.34, metalness: 0.0, clearcoat: 0.45, clearcoatRoughness: 0.3, transparent: true, opacity: op, side: def.parts[0] && def.parts[0].d ? THREE.DoubleSide : THREE.FrontSide, depthWrite: !def.glass });
+    return M.Silhouette ? M.Silhouette.addRim(m, def.glass ? 0.7 : 0.5) : m;
+  }
+  function buildStruct(id, mode) {
+    const def = S[id];
+    const g = new THREE.Group();
+    g.userData.sid = id;
+    const mat = material(def, mode);
+    g.userData.mat = mat;
+    g.userData.baseOpacity = mat.opacity;
+    const add = (geo, p, r) => { const m = new THREE.Mesh(geo, mat); if (p) m.position.copy(v3(p)); if (r) m.rotation.set(r[0], r[1], r[2]); m.userData.sid = id; g.add(m); return m; };
+    def.parts.forEach((pt) => {
+      if (pt.e) { const m = add(new THREE.SphereGeometry(1, 28, 20), pt.e.p, pt.e.r); m.scale.set(...pt.e.s); }
+      else if (pt.b) { add(new THREE.BoxGeometry(...pt.b.s), pt.b.p, pt.b.r); }
+      else if (pt.c) { add(new THREE.ConeGeometry(pt.c.rad, pt.c.h, 14), pt.c.p, pt.c.r); }
+      else if (pt.d) { add(diaphragmGeo()); }
+      else if (pt.g && M.OrganGeo && M.OrganGeo[pt.g]) { add(M.OrganGeo[pt.g](pt.side, pt)); }
+      else if (pt.sph) { pt.sph.pts.forEach((p) => add(new THREE.SphereGeometry(pt.sph.rad, 12, 10), p)); }
+      else if (pt.t) {
+        const curve = new THREE.CatmullRomCurve3(pt.t.pts.map(v3));
+        add(new THREE.TubeGeometry(curve, Math.max(24, pt.t.pts.length * 10), pt.t.rad, 12, false));
+        if (pt.t.haustra) {
+          const tg = new THREE.TorusGeometry(pt.t.rad * 1.02, pt.t.rad * 0.16, 6, 18);
+          for (let k = 2; k < 58; k++) {
+            const t = k / 60, p = curve.getPointAt(t), tan = curve.getTangentAt(t);
+            const m = new THREE.Mesh(tg, mat); m.position.copy(p); m.userData.sid = id;
+            m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), tan); g.add(m);
+          }
+        }
+      }
+    });
+    return g;
+  }
+  const rimMat = (hex) => new THREE.ShaderMaterial({
+    uniforms: { c: { value: new THREE.Color(hex) }, k: { value: 0.55 } },
+    vertexShader: "varying vec3 n; varying vec3 v; void main(){ n=normalize(normalMatrix*normal); vec4 mv=modelViewMatrix*vec4(position,1.0); v=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }",
+    fragmentShader: "uniform vec3 c; uniform float k; varying vec3 n; varying vec3 v; void main(){ float f=pow(1.0-abs(dot(n,v)),2.3); gl_FragColor=vec4(c, f*k+0.025); }",
+    transparent: true, depthWrite: false, side: THREE.DoubleSide
+  });
+  function buildSkin(hex) {
+    const g = new THREE.Group(); const mat = rimMat(hex); g.userData.mat = mat;
+    const prof = M.PROFILE.map(([y, r]) => new THREE.Vector2(r, y));
+    const torso = new THREE.Mesh(new THREE.LatheGeometry(prof, 48), mat); torso.scale.set(1, 1, 0.68); g.add(torso);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 28), mat); head.position.set(0, 16.2, 0.05); head.scale.set(1.0, 1.25, 1.1); g.add(head);
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.6, 1.2, 28, 1, true), mat); neck.position.set(0, 14.6, 0.0); neck.scale.set(1, 1, 0.9); g.add(neck);
+    const limb = (pts, r0, r1) => {
+      const curve = new THREE.CatmullRomCurve3(pts.map(v3));
+      const geo = new THREE.TubeGeometry(curve, 40, 1, 20, false);
+      const pos = geo.attributes.position, tmp = new THREE.Vector3();
+      // taper the tube radius from r0 to r1
+      const segs = 40, radial = 21;
+      for (let i = 0; i <= segs; i++) {
+        const c = curve.getPointAt(i / segs), rr = r0 + (r1 - r0) * (i / segs);
+        for (let j = 0; j < radial; j++) {
+          const k = i * radial + j; tmp.fromBufferAttribute(pos, k).sub(c).multiplyScalar(rr).add(c); pos.setXYZ(k, tmp.x, tmp.y, tmp.z);
+        }
+      }
+      geo.computeVertexNormals(); g.add(new THREE.Mesh(geo, mat));
+    };
+    for (const s of [1, -1]) {
+      limb([[s * 1.72, 13.65, 0], [s * 2.05, 12.2, -0.05], [s * 2.25, 10.6, 0.05], [s * 2.4, 9.0, 0.2], [s * 2.5, 7.7, 0.3]], 0.42, 0.24);
+      limb([[s * 0.72, 7.2, 0], [s * 0.78, 5.0, 0.05], [s * 0.8, 3.2, -0.05], [s * 0.82, 0.6, 0.0]], 0.62, 0.3);
+    }
+    g.renderOrder = 10; g.traverse((o) => (o.renderOrder = 10));
+    return g;
+  }
+
+  /* ---------- generic orbit viewer ---------- */
+  const reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  class Viewer {
+    constructor(el, opts) {
+      this.el = el; this.opts = opts;
+      this.scene = new THREE.Scene();
+      this.camera = new THREE.PerspectiveCamera(opts.fov || 35, 1, 0.05, 200);
+      this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      el.appendChild(this.renderer.domElement);
+      this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 1.22;
+      this.scene.add(new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, 0.7));
+      const key = new THREE.DirectionalLight(0xffffff, 0.95); key.position.set(5, 12, 14); this.scene.add(key);
+      const fill = new THREE.DirectionalLight(0x93c5fd, 0.35); fill.position.set(-8, 4, 6); this.scene.add(fill);
+      const rim = new THREE.DirectionalLight(0x93c5fd, 0.9); rim.position.set(-4, 8, -14); this.scene.add(rim);
+      const rim2 = new THREE.DirectionalLight(0xc4b5fd, 0.5); rim2.position.set(6, -2, -12); this.scene.add(rim2);
+      this.camLight = new THREE.PointLight(0xffffff, 0.35, 0); this.camera.add(this.camLight); this.scene.add(this.camera);
+      this.target = new THREE.Vector3(...opts.target);
+      this.cur = { th: 0, ph: 0.05, r: opts.r }; this.goal = { ...this.cur };
+      this.tgtGoal = this.target.clone();
+      this.pick = []; this.dirty = true; this.spin = false;
+      this.ray = new THREE.Raycaster(); this.ptrs = new Map();
+      this.bind();
+      new ResizeObserver(() => this.resize()).observe(el);
+      this.resize();
+    }
+    resize() {
+      const w = this.el.clientWidth, h = this.el.clientHeight; if (!w || !h) return;
+      this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.dirty = true;
+    }
+    snap(th, ph, r) {
+      this.intro = null; this.spin = false;
+      const to = { th: this.cur.th + (((th - this.cur.th) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI) - Math.PI, ph, r: r || this.goal.r };
+      if (this.opts.snapDur && !reduce) { this.intro = { t0: performance.now(), dur: this.opts.snapDur, from: { ...this.cur }, to, ease: "io" }; }
+      else { this.goal = to; }
+      this.dirty = true;
+    }
+    bind() {
+      const c = this.renderer.domElement; c.style.touchAction = "none";
+      let down = null, moved = 0, pinch0 = 0;
+      c.addEventListener("pointerdown", (e) => { c.setPointerCapture(e.pointerId); this.ptrs.set(e.pointerId, [e.clientX, e.clientY]); down = [e.clientX, e.clientY]; moved = 0; this.spin = false; this.intro = null; if (this.ptrs.size === 2) { const [a, b] = [...this.ptrs.values()]; pinch0 = Math.hypot(a[0] - b[0], a[1] - b[1]); } });
+      c.addEventListener("pointermove", (e) => {
+        if (!this.ptrs.has(e.pointerId)) { this.hover(e); return; }
+        const prev = this.ptrs.get(e.pointerId); const dx = e.clientX - prev[0], dy = e.clientY - prev[1];
+        this.ptrs.set(e.pointerId, [e.clientX, e.clientY]); moved += Math.abs(dx) + Math.abs(dy);
+        if (this.ptrs.size === 2) { const [a, b] = [...this.ptrs.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch0 && Viewer.wheelOn) this.zoomBy(pinch0 / d); pinch0 = d; return; }
+        this.goal.th -= dx * 0.009; this.goal.ph = Math.max(-1.45, Math.min(1.45, this.goal.ph + dy * 0.007));
+        if (moved > 4) this.dragging = true;
+        this.cur.th = this.goal.th; this.cur.ph = this.goal.ph; this.dirty = true;
+      });
+      const up = (e) => { this.ptrs.delete(e.pointerId); if (down && moved < 6 && this.ptrs.size === 0) this.click(e); down = null; pinch0 = 0; if (this.dragging && !this.ptrs.size) { this.dragging = false; this.dirty = true; } };
+      c.addEventListener("pointerup", up); c.addEventListener("pointercancel", (e) => { this.ptrs.delete(e.pointerId); if (!this.ptrs.size && this.dragging) { this.dragging = false; this.dirty = true; } });
+      c.addEventListener("pointerleave", () => this.opts.onHover && this.opts.onHover(null));
+      c.addEventListener("wheel", (e) => { if (!Viewer.wheelOn) return; e.preventDefault(); this.zoomBy(e.deltaY > 0 ? 1.1 : 0.9); }, { passive: false });
+    }
+    zoomBy(f) { this.intro = null; this._zb(f); }
+    _zb(f) { this.goal.r = Math.max(this.opts.rMin, Math.min(this.opts.rMax, this.goal.r * f)); this.dirty = true; }
+    hit(e) {
+      const rect = this.renderer.domElement.getBoundingClientRect();
+      const p = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+      this.ray.setFromCamera(p, this.camera);
+      const hits = this.ray.intersectObjects(this.pick, true);
+      for (const h of hits) { if (h.object.visible && h.object.userData.sid && h.object.material.opacity > 0.12) return { sid: h.object.userData.sid, e }; }
+      return null;
+    }
+    hover(e) { if (!this.opts.onHover) return; const h = this.hit(e); this.opts.onHover(h, e); this.renderer.domElement.style.cursor = h ? "pointer" : "grab"; }
+    click(e) { const h = this.hit(e); this.opts.onPick && this.opts.onPick(h); }
+    playIntro(to, dur) { // close-up start, a little orbit, then settle on the framed vantage point
+      this.intro = { t0: performance.now(), dur: dur || 2400, from: { th: to.th - 2.2, ph: to.ph + 0.25, r: to.r * 0.5 }, to };
+      this.cur = { ...this.intro.from }; this.goal = { ...to }; this.dirty = true;
+    }
+    step(t) {
+      const k = 0.14; let moving = false;
+      if (this.intro) {
+        const I = this.intro, u = Math.min(1, (performance.now() - I.t0) / I.dur), e = I.ease === "io" ? (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2) : 1 - Math.pow(1 - u, 3);
+        for (const key of ["th", "ph", "r"]) this.cur[key] = I.from[key] + (I.to[key] - I.from[key]) * e;
+        this.goal = { ...this.cur }; if (u >= 1) { this.goal = { ...I.to }; this.intro = null; }
+        moving = true;
+      }
+      for (const key of ["th", "ph", "r"]) { const d = this.goal[key] - this.cur[key]; if (Math.abs(d) > 1e-4) { this.cur[key] += d * k; moving = true; } }
+      if (this.target.distanceTo(this.tgtGoal) > 1e-4) { this.target.lerp(this.tgtGoal, k); moving = true; }
+      if (this.spin) { this.goal.th += 0.006; this.cur.th += 0.006; moving = true; }
+      const { th, ph, r } = this.cur;
+      this.camera.position.set(this.target.x + r * Math.sin(th) * Math.cos(ph), this.target.y + r * Math.sin(ph), this.target.z + r * Math.cos(th) * Math.cos(ph));
+      this.camera.lookAt(this.target);
+      return moving;
+    }
+    render(t, force) {
+      if (!this.el.offsetParent) return;
+      const moving = this.step(t);
+      if (moving || this.dirty || force) { this.renderer.render(this.scene, this.camera); this.dirty = false; this.afterRender && this.afterRender(); }
+    }
+  }
+
+  Viewer.wheelOn = (() => { try { return localStorage.getItem("mbs5130.wheelzoom") !== "off"; } catch (e) { return true; } })();
+  function setWheel(on) {
+    Viewer.wheelOn = on; try { localStorage.setItem("mbs5130.wheelzoom", on ? "on" : "off"); } catch (e) {}
+    document.querySelectorAll("#v-body canvas, #v-zoom canvas").forEach((c) => (c.style.touchAction = on ? "none" : "pan-y"));
+    const h = document.getElementById("vp-hint"); if (h) h.textContent = on ? "Drag to rotate · scroll/pinch or +/− to zoom · click an organ" : "Drag to rotate · use +/− to zoom · click an organ";
+  }
+  /* ---------- app state ---------- */
+  const st = { sex: "m", blind: false, labels: true, sel: null, lens: "All", built: false, quiz: null, score: load() };
+  function load() { try { return JSON.parse(localStorage.getItem("mbs5130.body3d")) || { find: 0, findT: 0, rel: 0, relT: 0 }; } catch (e) { return { find: 0, findT: 0, rel: 0, relT: 0 }; } }
+  function save() { try { localStorage.setItem("mbs5130.body3d", JSON.stringify(st.score)); } catch (e) {} }
+  let body, zoom, bodyGroups = {}, zoomGroups = {}, skin;
+  const organKeys = () => Object.keys(O).filter((k) => !(st.sex === "m" && k === "uterus") && !(st.sex === "f" && (k === "prostate" || k === "testes")));
+
+  function themeColors() {
+    const light = document.documentElement.classList.contains("light");
+    return { skin: light ? "#1d4ed8" : "#60a5fa" };
+  }
+
+  function buildBody() {
+    body = new Viewer($("v-body"), {
+      target: [0, 10.6, 0], r: 27, rMin: 6, rMax: 40, fov: 34,
+      onPick: (h) => h && S[h.sid].org && pickOrgan(S[h.sid].org, "body"),
+      onHover: (h, e) => {
+        const tip = $("v-body-tip");
+        if (!h || !S[h.sid].org || st.blind) { tip.hidden = true; return; }
+        tip.hidden = false; tip.textContent = O[S[h.sid].org].name;
+        const r = $("v-body").getBoundingClientRect(); tip.style.left = e.clientX - r.left + 12 + "px"; tip.style.top = e.clientY - r.top + 12 + "px";
+      }
+    });
+    skin = M.Silhouette ? M.Silhouette.build(themeColors().skin) : buildSkin(themeColors().skin); body.scene.add(skin);
+    Object.keys(S).forEach((id) => {
+      const d = S[id]; if (d.body === false) return;
+      const g = buildStruct(id, "body"); bodyGroups[id] = g; body.scene.add(g);
+      if (d.org) body.pick.push(g);
+    });
+    applySex();
+    zoom = new Viewer($("v-zoom"), {
+      target: [0, 10, 0], r: 6, rMin: 1.2, rMax: 18, fov: 38, snapDur: 1100,
+      onPick: (h) => h && zoomPick(h.sid),
+      onHover: (h) => {}
+    });
+    zoom.afterRender = placeLabels;
+    st.built = true;
+    requestAnimationFrame(loop);
+  }
+  function applySex() {
+    Object.entries(bodyGroups).forEach(([id, g]) => { const s = S[id].sex; g.visible = !s || s === st.sex; });
+    body && (body.dirty = true);
+  }
+
+  let t0 = 0;
+  function loop(t) {
+    requestAnimationFrame(loop);
+    if (!body) return;
+    const pulse = 0.45 + 0.3 * Math.sin(t / 260);
+    const focus = st.sel ? O[st.sel].focus : [];
+    let force = false;
+    focus.forEach((id) => { const g = bodyGroups[id]; if (g) { g.userData.mat.emissiveIntensity = pulse; force = true; } });
+    body.render(t, force && t - t0 > 30);
+    zoom.render(t, false);
+    if (t - t0 > 30) t0 = t;
+  }
+
+  /* ---------- selection & zoom ---------- */
+  function pickOrgan(key, from) {
+    if (st.blind && st.quiz && st.quiz.phase === "find") return quizFind(key);
+    selectOrgan(key);
+  }
+  function selectOrgan(key) {
+    if (st.sel) O[st.sel].focus.forEach((id) => { const g = bodyGroups[id]; g && (g.userData.mat.emissiveIntensity = 0.24); });
+    st.sel = key; st.lens = "All";
+    loadZoom(key); renderCard(); renderChips();
+    M.QuickCheck && M.QuickCheck.show(key, st.blind);
+    body.dirty = true;
+  }
+  function loadZoom(key) {
+    const org = O[key];
+    Object.values(zoomGroups).forEach((g) => zoom.scene.remove(g)); zoomGroups = {}; zoom.pick = [];
+    $("v-zoom-labels").innerHTML = "";
+    const box = new THREE.Box3(), fbox = new THREE.Box3();
+    org.zoom.forEach((id) => {
+      const d = S[id]; if (d.sex && d.sex !== st.sex) return;
+      const g = buildStruct(id, "zoom"); zoomGroups[id] = g; zoom.scene.add(g); zoom.pick.push(g);
+      const b = new THREE.Box3().setFromObject(g); g.userData.center = b.getCenter(new THREE.Vector3());
+      if (org.focus.includes(id)) fbox.union(b);
+      if (!["vertebrae", "ribs", "skull", "ribs1112", "brain"].includes(id) || org.focus.includes(id)) box.union(b);
+      const lab = document.createElement("div"); lab.className = "lab" + (org.focus.includes(id) ? " focus" : ""); lab.dataset.sid = id;
+      lab.textContent = d.name; $("v-zoom-labels").appendChild(lab); g.userData.label = lab;
+    });
+    org.focus.forEach((id) => { const g = zoomGroups[id]; if (g) g.userData.mat.emissiveIntensity = 0.55; });
+    const c = fbox.getCenter(new THREE.Vector3()); const fs = fbox.getSize(new THREE.Vector3());
+    // anchor each neighbour's label at its point nearest the focus organ
+    const pv = new THREE.Vector3();
+    Object.entries(zoomGroups).forEach(([id, g]) => {
+      if (org.focus.includes(id)) return;
+      g.updateMatrixWorld(true); let best = null, bd = Infinity;
+      g.traverse((m) => { if (!m.isMesh) return; const pos = m.geometry.attributes.position; const stepN = Math.max(1, Math.floor(pos.count / 400));
+        for (let i = 0; i < pos.count; i += stepN) { pv.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld); const d = pv.distanceToSquared(c); if (d < bd) { bd = d; best = pv.clone(); } } });
+      if (best) g.userData.center = best.lerp(g.userData.center, 0.25);
+    });
+    // frame the focus organ plus its neighbours: bounding sphere of the neighbourhood, centred between it and the focus
+    const nb = box.isEmpty() ? fbox : box, ns = nb.getBoundingSphere(new THREE.Sphere());
+    const ctr = c.clone().lerp(ns.center, 0.15); zoom.target.copy(ctr); zoom.tgtGoal.copy(ctr);
+    const half = (zoom.camera.fov * Math.PI) / 360, asp = Math.max(0.6, Math.min(1.8, zoom.camera.aspect || 1.4));
+    const fitR = (ns.radius * 0.78) / Math.sin(Math.min(half, Math.atan(Math.tan(half) * asp)));
+    const fm = Math.max(fs.x, fs.y, fs.z);
+    const r = Math.max(2.4, fm * 1.9 + 0.9, Math.min(12, fitR * 0.62, fm * 3 + 1.3));
+    zoom.spin = false;
+    zoom.playIntro({ th: 0.55, ph: 0.22, r }, reduce ? 1 : 2600);
+    $("zoom-title").textContent = st.blind ? "ZOOM — ? + neighbors" : "ZOOM — " + org.name;
+    renderLensBtns(); applyLens(); zoom.dirty = true;
+  }
+  const tmpV = new THREE.Vector3();
+  function placeLabels() {
+    const el = $("v-zoom"), host = $("v-zoom-labels"); const w = el.clientWidth, h = el.clientHeight;
+    let svg = $("v-zoom-leaders");
+    if (!svg) { svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"); svg.id = "v-zoom-leaders"; host.prepend(svg); }
+    svg.setAttribute("viewBox", `0 0 ${w} ${h}`); svg.setAttribute("width", w); svg.setAttribute("height", h);
+    if (zoom.dragging) { host.classList.add("dragging"); return; }
+    host.classList.remove("dragging");
+    const show = st.labels && !zoom.intro, lens = lensIds(st.lens), items = [];
+    host.classList.toggle("intro", !!zoom.intro);
+    Object.entries(zoomGroups).forEach(([id, g]) => {
+      const lab = g.userData.label; if (!lab) return;
+      const hiddenByBlind = st.blind && !lab.classList.contains("rev");
+      tmpV.copy(g.userData.center).project(zoom.camera);
+      const off = tmpV.z > 1 || Math.abs(tmpV.x) > 1.02 || Math.abs(tmpV.y) > 1.02;
+      const vis = show && !off && !hiddenByBlind;
+      lab.style.display = vis ? "block" : "none";
+      const dim = !!lens && !lens.has(id);
+      lab.classList.toggle("dim", dim);
+      if (vis) items.push({ id, lab, ax: ((tmpV.x + 1) / 2) * w, ay: ((1 - tmpV.y) / 2) * h, focus: lab.classList.contains("focus"), dim });
+    });
+    // gutter columns: left/right by anchor side, balanced, then de-overlapped top→bottom
+    const PAD = 10, TOP = { L: 10, R: 112 }, BOT = 30, GAP = 5;
+    items.forEach((it) => { it.lw = it.lab.offsetWidth || 90; it.lh = it.lab.offsetHeight || 20; it.side = it.ax < w / 2 ? "L" : "R"; });
+    const cap = (side) => Math.floor((h - TOP[side] - BOT) / 26);
+    for (const [from, to] of [["L", "R"], ["R", "L"]]) {
+      let col = items.filter((i) => i.side === from);
+      while (col.length > cap(from) && items.filter((i) => i.side === to).length < cap(to)) {
+        col.sort((a, b) => (from === "L" ? b.ax - a.ax : a.ax - b.ax)); const mv = col.find((i) => !i.focus) || col[0]; mv.side = to; col = items.filter((i) => i.side === from);
+      }
+    }
+    let lines = "";
+    ["L", "R"].forEach((side) => {
+      const col = items.filter((i) => i.side === side).sort((a, b) => a.ay - b.ay);
+      let y = TOP[side];
+      col.forEach((it) => { it.y = Math.max(y, it.ay - it.lh / 2); y = it.y + it.lh + GAP; });
+      let lim = h - BOT; for (let i = col.length - 1; i >= 0; i--) { const it = col[i]; if (it.y + it.lh > lim) it.y = lim - it.lh; lim = it.y - GAP; }
+      col.forEach((it) => {
+        const lx = side === "L" ? PAD : w - PAD - it.lw;
+        it.lab.style.transform = `translate(${lx}px, ${it.y}px)`;
+        const ex = side === "L" ? lx + it.lw : lx, ey = it.y + it.lh / 2, kx = ex + (side === "L" ? 14 : -14);
+        const cls = it.focus ? "ld f" : it.dim ? "ld d" : "ld";
+        lines += `<polyline class="${cls}" points="${ex.toFixed(1)},${ey.toFixed(1)} ${kx.toFixed(1)},${ey.toFixed(1)} ${it.ax.toFixed(1)},${it.ay.toFixed(1)}"/><circle class="${cls} dot" cx="${it.ax.toFixed(1)}" cy="${it.ay.toFixed(1)}" r="${it.focus ? 4 : 3}"/>`;
+      });
+    });
+    svg.innerHTML = lines;
+  }
+  const DIRS = ["All", "Anterior", "Posterior", "Superior", "Inferior", "Lateral", "Medial"];
+  function renderLensBtns() {
+    const org = O[st.sel]; const box = $("lens-btns");
+    box.innerHTML = DIRS.filter((d) => d === "All" || org.rel[d]).map((d) => `<button class="chip${st.lens === d ? " on" : ""}" data-lens="${d}">${d}</button>`).join("");
+  }
+  function lensIds(dir) {
+    const org = O[st.sel]; if (dir === "All") return null;
+    const ids = new Set(org.focus); (org.rel[dir] || []).forEach(([, a]) => a.forEach((i) => ids.add(i))); return ids;
+  }
+  function applyLens() {
+    const ids = lensIds(st.lens);
+    Object.entries(zoomGroups).forEach(([id, g]) => {
+      const m = g.userData.mat; const on = !ids || ids.has(id);
+      m.opacity = on ? g.userData.baseOpacity : 0.1;
+      if (!O[st.sel].focus.includes(id)) m.emissiveIntensity = ids && on ? 0.6 : 0.24;
+    });
+    const snap = { Anterior: [0, 0.1], Posterior: [Math.PI, 0.1], Superior: [0.2, 1.3], Inferior: [0.2, -1.2], Lateral: [Math.PI / 2, 0.1], Medial: [Math.PI / 2, 0.1] }[st.lens];
+    if (snap) zoom.snap(snap[0], snap[1]);
+    zoom.dirty = true; placeLabels();
+  }
+
+  function zoomPick(sid) {
+    const g = zoomGroups[sid]; if (!g) return;
+    const lab = g.userData.label;
+    if (st.blind && st.quiz && st.quiz.phase === "rel") return quizRel(sid);
+    lab && lab.classList.add("rev");
+    flashToast(S[sid].name);
+    if (S[sid].org && S[sid].org !== st.sel && !st.blind) {
+      $("zoom-jump").hidden = false; $("zoom-jump").dataset.key = S[sid].org; $("zoom-jump").textContent = "Open " + O[S[sid].org].name + " →";
+    }
+    zoom.dirty = true;
+  }
+  function flashToast(text, cls) {
+    const t = $("v-zoom-toast"); t.textContent = text; t.className = "toast show " + (cls || ""); clearTimeout(t._h); t._h = setTimeout(() => (t.className = "toast"), 1600);
+  }
+
+  /* ---------- relations card ---------- */
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  function renderCard() {
+    const card = $("rel-card"); const org = O[st.sel];
+    if (!org) { card.innerHTML = `<p class="muted">Click any glowing organ on the body to load its ZOOM view and relations.</p>`; return; }
+    const sys = M.SYS[org.sys];
+    const blind = st.blind;
+    const rows = Object.entries(org.rel).map(([dir, items]) => `
+      <div class="rel-row"><div class="rel-dir">${dir}</div><div class="rel-items">${items.map(([t]) => `<button class="rel-item${blind ? " hid" : ""}" data-dir="${dir}">${blind ? "Tap to reveal" : ""}<span>${esc(t)}</span></button>`).join("")}</div></div>`).join("");
+    card.innerHTML = `
+      <div class="rel-head"><span class="pill" style="--c:${sys.color}">${sys.lec} · ${sys.name}</span><h3>${blind ? "Mystery organ — recall first" : esc(org.name)}</h3></div>
+      <div class="rel-grid">${rows}</div>
+      <details ${blind ? "" : "open"}><summary>Key features</summary><ul>${org.feat.map((f) => `<li>${esc(f)}</li>`).join("")}</ul></details>
+      <details ${blind ? "" : "open"} class="clues"><summary>Exam clues</summary><ul>${org.clues.map((f) => `<li>${esc(f)}</li>`).join("")}</ul></details>`;
+    if (blind) card.querySelector("h3").insertAdjacentHTML("afterend", `<button class="btn sm" id="rel-reveal-all">Reveal all</button>`);
+  }
+  function renderChips() {
+    $("organ-chips").innerHTML = st.blind ? `<span class="muted">Organ names hidden in Blind Quiz Mode.</span>` :
+      organKeys().map((k) => `<button class="chip${st.sel === k ? " on" : ""}" data-org="${k}" style="--c:${M.SYS[O[k].sys].color}">${esc(O[k].name.split(" (")[0])}</button>`).join("");
+  }
+
+  /* ---------- blind quiz ---------- */
+  function newQuiz() {
+    const keys = organKeys(); const key = keys[Math.floor(Math.random() * keys.length)];
+    st.quiz = { key, phase: "find" };
+    $("bq-prompt").innerHTML = `Find the <b>${esc(O[key].name.split(" (")[0])}</b> on the body.`;
+    $("bq-next").hidden = true; renderScore();
+  }
+  function quizFind(key) {
+    const q = st.quiz; st.score.findT++;
+    const ok = key === q.key || O[key].focus.some((f) => O[q.key].focus.includes(f));
+    if (ok) st.score.find++;
+    save(); selectOrgan(q.key);
+    if (!ok) { $("bq-prompt").innerHTML = `<span class="bad">✗ That was the ${esc(O[key].name.split(" (")[0])}.</span> The target is now glowing.`; }
+    // relation phase
+    const org = O[q.key];
+    const opts = Object.entries(org.rel).flatMap(([dir, items]) => items.filter(([, ids]) => ids.some((i) => zoomGroups[i] && !org.focus.includes(i))).map((it) => [dir, it]));
+    if (!opts.length) { q.phase = "done"; $("bq-next").hidden = false; renderScore(); return; }
+    const [dir, item] = opts[Math.floor(Math.random() * opts.length)];
+    q.phase = "rel"; q.dir = dir; q.ids = item[1].filter((i) => !org.focus.includes(i)); q.item = item[0];
+    const head = ok ? `<span class="good">✓ Found it.</span> ` : "";
+    setTimeout(() => {
+      $("bq-prompt").innerHTML = `${ok ? head : ""}Now, in the ZOOM view, click a structure that lies <b>${dir.toUpperCase()}</b> (${dir === "Lateral" || dir === "Medial" ? "beside" : "relative"} to it).`;
+    }, ok ? 0 : 1400);
+    renderScore();
+  }
+  function quizRel(sid) {
+    const q = st.quiz; st.score.relT++;
+    const ok = q.ids.includes(sid); if (ok) st.score.rel++;
+    save();
+    Object.values(zoomGroups).forEach((g) => g.userData.label && g.userData.label.classList.add("rev"));
+    q.ids.forEach((i) => { const g = zoomGroups[i]; if (g) g.userData.mat.emissiveIntensity = 0.9; });
+    $("bq-prompt").innerHTML = ok ? `<span class="good">✓ Correct:</span> ${esc(q.item)}` : `<span class="bad">✗ That's the ${esc(S[sid].name)}.</span> ${q.dir}: ${esc(q.item)}`;
+    q.phase = "done"; $("bq-next").hidden = false;
+    document.querySelectorAll(`#rel-card .rel-item[data-dir="${q.dir}"]`).forEach((b) => b.classList.remove("hid"));
+    zoom.dirty = true; renderScore();
+  }
+  function renderScore() {
+    const s = st.score;
+    $("bq-score").textContent = `Locate ${s.find}/${s.findT} · Relations ${s.rel}/${s.relT}`;
+  }
+  function setBlind(on) {
+    st.blind = on; $("bq-bar").hidden = !on; M.QuickCheck && M.QuickCheck.show(st.sel, on);
+    document.querySelectorAll("#v-zoom-labels .lab").forEach((l) => l.classList.remove("rev"));
+    if (on) newQuiz(); else st.quiz = null;
+    if (st.sel) { $("zoom-title").textContent = on ? "ZOOM — ? + neighbors" : "ZOOM — " + O[st.sel].name; }
+    renderCard(); renderChips(); zoom.dirty = true;
+  }
+
+  /* ---------- wiring ---------- */
+  function init() {
+    if (st.built) { body.resize(); zoom.resize(); return; }
+    if (!window.THREE) { $("v-body").innerHTML = `<p class="muted pad">3D engine (Three.js) could not load. Check your connection and reload.</p>`; return; }
+    buildBody(); renderChips(); renderCard(); renderScore();
+    const tab = $("tab-body");
+    tab.addEventListener("click", (e) => {
+      const b = e.target.closest("button"); if (!b) return;
+      if (b.dataset.org) selectOrgan(b.dataset.org);
+      else if (b.dataset.snap) { const v = { ant: [0, 0.05], post: [Math.PI, 0.05], ll: [Math.PI / 2, 0.05], rl: [-Math.PI / 2, 0.05], sup: [0, 1.35], reset: [0, 0.05] }[b.dataset.snap]; body.snap(v[0], v[1], b.dataset.snap === "reset" ? 27 : null); }
+      else if (b.dataset.zsnap) { const v = { ant: [0, 0.1], post: [Math.PI, 0.1], ll: [Math.PI / 2, 0.1], rl: [-Math.PI / 2, 0.1], sup: [0.01, 1.35] }[b.dataset.zsnap]; zoom.snap(v[0], v[1]); }
+      else if (b.dataset.zoom) { (b.dataset.vp === "zoom" ? zoom : body).zoomBy(b.dataset.zoom === "in" ? 0.8 : 1.25); }
+      else if (b.dataset.lens) { st.lens = b.dataset.lens; renderLensBtns(); applyLens(); }
+      else if (b.id === "bq-next" || b.id === "bq-skip") newQuiz();
+      else if (b.id === "zoom-jump") { selectOrgan(b.dataset.key); b.hidden = true; }
+      else if (b.id === "rel-reveal-all") document.querySelectorAll("#rel-card .rel-item.hid").forEach((x) => x.classList.remove("hid"));
+      else if (b.classList.contains("rel-item")) b.classList.remove("hid");
+    });
+    $("bq-toggle").addEventListener("change", (e) => setBlind(e.target.checked));
+    $("lbl-toggle").addEventListener("change", (e) => { st.labels = e.target.checked; zoom.dirty = true; });
+    $("spin-toggle").addEventListener("change", (e) => { body.spin = e.target.checked; });
+    const grid = document.querySelector(".body-grid"), fsb = $("fs-btn");
+    const setFS = (on) => {
+      grid.classList.toggle("fs", on); document.body.classList.toggle("fs-lock", on);
+      fsb.textContent = on ? "✕ Exit full screen" : "⛶ Full screen"; fsb.setAttribute("aria-pressed", on);
+      if (on && grid.requestFullscreen && !document.fullscreenElement) grid.requestFullscreen().catch(() => {});
+      if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      setTimeout(() => { body.resize(); zoom.resize(); }, 60);
+    };
+    fsb.addEventListener("click", () => setFS(!grid.classList.contains("fs")));
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && grid.classList.contains("fs")) setFS(false); });
+    document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && grid.classList.contains("fs")) setFS(false); });
+    $("wheel-toggle").checked = Viewer.wheelOn; setWheel(Viewer.wheelOn);
+    $("wheel-toggle").addEventListener("change", (e) => setWheel(e.target.checked));
+    $("sex-sel").addEventListener("change", (e) => { st.sex = e.target.value; applySex(); renderChips(); if (st.sel && !organKeys().includes(st.sel)) selectOrgan("bladder"); else if (st.sel) loadZoom(st.sel); if (st.blind) newQuiz(); });
+    $("bq-reset").addEventListener("click", () => { st.score = { find: 0, findT: 0, rel: 0, relT: 0 }; save(); renderScore(); });
+    selectOrgan("thyroid");
+  }
+  function retheme() { if (skin) { skin.userData.mat.uniforms.c.value.set(themeColors().skin); body.dirty = true; } }
+  /* mini viewer used as a "3D hint" in the question bank */
+  let mini = null, miniKey = null, miniRaf = 0;
+  function showMini(el, key) {
+    if (!el || !O[key]) return;
+    if (!mini) { mini = new Viewer(el, { target: [0, 10, 0], r: 6, rMin: 1.2, rMax: 18, fov: 38, snapDur: 900 }); }
+    else if (mini.el !== el) { mini.el = el; el.appendChild(mini.renderer.domElement); new ResizeObserver(() => mini.resize()).observe(el); mini.resize(); }
+    if (miniKey !== key) {
+      miniKey = key; mini.scene.children.filter((c) => c.userData.sid || c.userData.mini).forEach((c) => mini.scene.remove(c));
+      const org = O[key], fb = new THREE.Box3();
+      org.zoom.forEach((id) => { const d = S[id]; if (d.sex && d.sex !== st.sex) return; const g = buildStruct(id, "zoom"); g.userData.mini = true; mini.scene.add(g); if (org.focus.includes(id)) { g.userData.mat.emissiveIntensity = 0.55; fb.union(new THREE.Box3().setFromObject(g)); } else { g.userData.mat.opacity *= 0.55; } });
+      const c = fb.getCenter(new THREE.Vector3()), fs = fb.getSize(new THREE.Vector3()), r = Math.max(2.8, Math.max(fs.x, fs.y, fs.z) * 3.4 + 1.6);
+      mini.target.copy(c); mini.tgtGoal.copy(c); mini.playIntro({ th: 0.55, ph: 0.22, r }, reduce ? 1 : 1800);
+    } else mini.playIntro({ ...mini.goal }, reduce ? 1 : 1200);
+    mini.spin = false; mini.resize();
+    if (!miniRaf) { const f = (t) => { if (!mini.el.isConnected) { miniRaf = 0; return; } if (!mini.intro && !mini.ptrs.size) { mini.goal.th += 0.004; mini.cur.th += 0.004; mini.dirty = true; } mini.render(t, false); miniRaf = requestAnimationFrame(f); }; miniRaf = requestAnimationFrame(f); }
+  }
+  M.Body3D = { mini: showMini, init, retheme, select: (k) => st.built && selectOrgan(k), dbg: () => ({ body, zoom }) };
+})();

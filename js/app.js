@@ -1,0 +1,110 @@
+/* App shell: routing, theme, home dashboard, summary sheets */
+(function () {
+  const M = window.MBS; const $ = (id) => document.getElementById(id);
+  const TABS = ["home", "body", "imaging", "labs", "drill", "quiz", "summary"];
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  /* theme: dark by default, remembered */
+  function setTheme(t) {
+    document.documentElement.classList.toggle("light", t === "light");
+    $("theme-btn").textContent = t === "light" ? "☾" : "☀";
+    $("theme-btn").setAttribute("aria-label", t === "light" ? "Switch to dark mode" : "Switch to light mode");
+    try { localStorage.setItem("mbs5130.theme", t); } catch (e) {}
+    M.Body3D && M.Body3D.retheme();
+  }
+  let theme = "dark"; try { theme = localStorage.getItem("mbs5130.theme") || "dark"; } catch (e) {}
+  setTheme(theme);
+  $("theme-btn").addEventListener("click", () => { theme = theme === "light" ? "dark" : "light"; setTheme(theme); });
+
+  /* routing */
+  function route() {
+    let t = (location.hash || "#home").slice(1); if (!TABS.includes(t)) t = "home";
+    TABS.forEach((x) => ($("tab-" + x).hidden = x !== t));
+    document.querySelectorAll("#nav a").forEach((a) => a.classList.toggle("on", a.getAttribute("href") === "#" + t));
+    if (t === "body") M.Body3D.init();
+    if (t === "imaging") M.Imaging.init();
+    if (t === "labs") M.Labs.init();
+    if (t === "drill") M.Drill.init();
+    if (t === "home") renderHome();
+    try { localStorage.setItem("mbs5130.tab", t); } catch (e) {}
+    window.scrollTo(0, 0);
+  }
+  window.addEventListener("hashchange", route);
+
+  /* home */
+  const LAUNCH = [
+    ["#body", "Body & Relations 3D", "Spin a translucent body, open any organ in ZOOM with its neighbours, then go blind."],
+    ["#imaging", "Normal Radiology Lab", "CXR, barium swallow, double-contrast GI, CT, urogram, sagittal MRI. Explore or pinpoint."],
+    ["#labs", "Mini-Labs", "Blood-flow tracer, 2-rib needle rule, suitcase contractions, pituitary matcher."],
+    ["#drill", "Relations Drill", "60-second rapid-fire: what's behind, in front, above, below?"],
+    ["#quiz", "140-Question Bank", "Filter by lecture, instant rationales, flags, and a ratio-matched 30-Q mock."],
+    ["#summary", "Summary Sheets", "One-screen review of every lecture, filtered to exam scope."]
+  ];
+  function renderHome() {
+    const SY = Object.values(M.SYS);
+    $("blueprint").innerHTML = `<div class="bp-bar" role="img" aria-label="30 questions by system">${SY.map((s) => `<i style="flex:${s.exam};--c:${s.color}" title="${s.lec} ${s.name}: ${s.exam}"></i>`).join("")}</div>
+      <div class="bp-leg">${SY.map((s) => `<span><i style="--c:${s.color}"></i>${s.name.replace(" & Reproductive", "/Repro").replace("Cardio-circulatory", "Cardio")} <b>${s.exam}</b></span>`).join("")}</div>
+      <p class="muted sm bp-note">30 SBA · 2 pts each · no penalty · images = normal films</p>`;
+    const LC = ["#60a5fa", "#38bdf8", "#f472b6", "#fbbf24", "#a78bfa", "#34d399"];
+    $("launch-cards").innerHTML = LAUNCH.map(([h, t, d], i) => `<a class="card launch" style="--lc:${LC[i]}" href="${h}"><b>${t}</b><span>${d}</span></a>`).join("");
+    const m = M.Quiz.mastery();
+    $("mastery").innerHTML = m.map((x) => `<div class="m-row"><span><span class="pill" style="--c:${x.s.color}">${x.s.lec}</span> ${x.s.name}</span><div class="bar" title="Accuracy"><i style="width:${x.acc || 0}%;--c:${x.s.color}"></i></div><span class="muted sm">${x.acc === null ? "not started" : x.acc + "% · " + x.seen + "/" + x.total + " seen"}</span></div>`).join("");
+  }
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest("[data-launch]"); if (a && a.dataset.launch === "mock") M.Quiz.setMode("mock");
+  });
+  $("reset-all").addEventListener("click", function () {
+    if (this.dataset.armed) { M.Quiz.resetAll(); ["body3d", "imaging", "pleura", "muscle", "drillbest"].forEach((k) => { try { localStorage.removeItem("mbs5130." + k); } catch (e) {} }); this.textContent = "Progress cleared"; delete this.dataset.armed; renderHome(); }
+    else { this.dataset.armed = 1; this.textContent = "Tap again to erase everything"; setTimeout(() => { delete this.dataset.armed; this.textContent = "Reset all progress"; }, 4000); }
+  });
+
+  /* summary sheets */
+  const SUM = [
+    ["mus", `<h4>3 muscle types</h4><table><tr><th>Type</th><th>Striated?</th><th>Control</th><th>Notes</th></tr>
+      <tr><td>Skeletal</td><td>Yes</td><td>Voluntary (somatic)</td><td>Elongated, multinucleated; moves limbs</td></tr>
+      <tr><td>Cardiac</td><td>Yes</td><td>Involuntary (autonomic + pacemakers)</td><td>Branched, intercalated discs</td></tr>
+      <tr><td>Smooth</td><td>No</td><td>Involuntary (autonomic)</td><td>Single central nucleus; gut, vessels</td></tr></table>
+      <h4>Attachment</h4><ul><li>Muscle fibers can't attach directly to bone → collagenous <b>tendon</b> (cord) or <b>aponeurosis</b> (flat sheet)</li><li>Attached at two points (don't learn origin vs insertion)</li><li><b>Neuromuscular junction</b> connects motor nerve and muscle</li></ul>
+      <h4>Suitcase test</h4><ul><li><b>Isometric</b>: too heavy, tension, no length change, no movement</li><li><b>Concentric</b>: lift off the floor, muscle shortens</li><li><b>Eccentric</b>: lower slowly, muscle lengthens under tension</li></ul>
+      <h4>Clinical</h4><ul><li>Paralysis: can't move (brain, cord, nerve, NMJ; stroke, polio, drugs)</li><li>Atrophy: wasting from nerve damage or disuse</li><li>Strain: sudden exertion, athletes</li></ul>`],
+    ["car", `<h4>Relations of the heart</h4><table><tr><td>Anterior</td><td>Ribs, sternum</td></tr><tr><td>Posterior</td><td>Thoracic vertebrae, <b>esophagus</b></td></tr><tr><td>Superior</td><td>Great vessels, trachea, bronchi</td></tr><tr><td>Inferior</td><td>Diaphragm</td></tr><tr><td>Lateral</td><td>Medial surfaces of R and L lungs</td></tr></table>
+      <h4>Borders</h4><ul><li>Right border = <b>right atrium</b>; left border + apex = <b>left ventricle</b>; base ≠ diaphragmatic surface</li></ul>
+      <h4>Chambers</h4><ul><li>RA: SVC, IVC, coronary sinus; crista terminalis, pectinate muscles, fossa ovalis → tricuspid</li><li>RV: trabeculae carneae, papillary muscles, chordae, moderator band → pulmonary valve</li><li>LA: 4 pulmonary veins → mitral</li><li>LV: thickest wall → aortic valve → aorta</li></ul>
+      <h4>Pericardium</h4><ul><li>Fibrous (outer) + serous (parietal against fibrous, visceral against heart); pericardial cavity between serous layers; lets the heart move</li></ul>
+      <h4>Flow &amp; clinical</h4><ul><li>IV drug in any arm vein → <b>RA</b> first; inhaled gas → <b>LA</b> first</li><li>Arteries carry blood away (smallest = capillaries); veins return it</li><li>Auscultation A, P, T, M don't match anatomical valve sites</li><li>SA node in RA wall → AV node (right AV septum) → bundle branches</li><li>Ischemic pain refers to the left arm</li><li>CXR: heart radio-opaque, lungs radiolucent</li></ul>`],
+    ["uri", `<h4>Kidneys (T12–L3; right lower because of the liver)</h4><ul><li>Poles, surfaces (ant/post), borders (lat/med), hilum</li><li>Anterior: intestines, <b>liver (R)</b>, stomach, pancreas, spleen (L)</li><li>Posterior: <b>ribs 11 & 12</b> · Superomedial: suprarenal glands</li><li>Renal arteries from the aorta; renal veins → IVC</li><li>Papilla → minor calyx → major calyx → pelvis → ureter</li></ul>
+      <h4>Ureter</h4><ul><li>On the lumbar transverse processes, crosses common iliac vessels; stones obstruct</li></ul>
+      <h4>Bladder (detrusor)</h4><table><tr><td>Anterior</td><td>Pubic symphysis</td></tr><tr><td>Posterior</td><td>Rectum</td></tr><tr><td>Superior</td><td>Small intestine</td></tr><tr><td>Inferior</td><td>Prostate (male)</td></tr><tr><td>Inferolateral</td><td>Pelvic floor</td></tr></table>
+      <h4>Urethra</h4><ul><li>Male 8 in: prostatic, membranous, spongy · Female 2 in</li></ul>
+      <h4>Imaging</h4><ul><li>Urogram: poles, borders, pelvis, ureters, bladder</li><li>Transverse CT: liver in front of the R kidney only; spleen LUQ; kidneys flank the spine</li></ul>`],
+    ["dig", `<h4>Mouth &amp; pharynx</h4><ul><li>Vestibule (lips/cheeks → teeth; <b>parotid</b> drains here) vs cavity proper (roof palate, floor tongue; <b>submandibular & sublingual</b> drain here)</li><li>Tongue: anterior 2/3 vs posterior 1/3 (sulcus terminalis)</li><li>Pharynx: naso-, oro-, laryngo-</li></ul>
+      <h4>Esophagus (25 cm)</h4><ul><li>Anterior: trachea & <b>heart</b> · Posterior: vertebrae · Lateral: common carotids, aorta</li><li>Constrictions: start, <b>middle (aortic arch + L main bronchus)</b>, end</li><li>NG tube > 25 cm; GERD → distal end; enlarged heart → dysphagia</li></ul>
+      <h4>Stomach (LUQ, celiac)</h4><ul><li>Cardia, <b>fundus (gas)</b>, body, pylorus; greater/lesser curvature</li><li>Stomach bed <b>DSK PTS</b>: Diaphragm, Spleen, L Kidney, Pancreas, Transverse colon, L Suprarenal</li></ul>
+      <h4>Small intestine</h4><ul><li>Duodenum 10 in, C around pancreatic head; ducts → <b>2nd part</b>; 3rd part crosses aorta, IVC, spine</li><li>Jejunum 40% (plicae circulares) · Ileum 60% (upper pelvis, Peyer's patches)</li></ul>
+      <h4>Large intestine (1.5 m)</h4><ul><li>Cecum (RLQ) + appendix → ascending → transverse → descending → sigmoid → rectum</li><li><b>Teniae coli + haustra</b> distinguish colon on contrast films</li></ul>
+      <h4>Liver &amp; gallbladder</h4><ul><li>Liver: RUQ, largest, under the <b>diaphragm</b>; 2 lobes + bare area</li><li>Gallbladder fundus: <b>9th R costal cartilage, MCL</b>; cystic duct</li></ul>
+      <h4>Blood supply</h4><ul><li><b>Celiac</b> (stomach, liver, spleen) · <b>SMA</b> (small intestine, proximal colon) · <b>IMA</b> (distal colon)</li><li>Portal vein ← SMV + IMV + splenic vein</li></ul>`],
+    ["res", `<h4>Airway</h4><ul><li>Conducting (no gas exchange): nose (septum, turbinates) → nasopharynx → larynx (epiglottis, vocal cords; thyroid cartilage in front) → trachea (C-shaped hyaline rings + smooth muscle) → carina (<b>sternal angle, T4–T5</b>) → main → lobar → segmental bronchi → bronchioles → terminal bronchioles</li><li>Respiratory: respiratory bronchioles → alveolar ducts → sacs</li><li>Right main bronchus: shorter, wider, more vertical</li><li>Trachea in front, <b>esophagus behind</b>; aortic arch + pulmonary trunk by the carina</li></ul>
+      <h4>Lungs</h4><table><tr><th></th><th>Right</th><th>Left</th></tr><tr><td>Lobes / fissures</td><td>3 / 2 (oblique + horizontal)</td><td>2 / 1 (oblique); cardiac notch, lingula</td></tr><tr><td>Medial relations</td><td>Heart, SVC, IVC</td><td>Heart, aorta, esophagus</td></tr></table>
+      <ul><li>10 bronchopulmonary segments each (tertiary bronchus + pulmonary artery branch)</li></ul>
+      <h4>2-rib rule</h4><table><tr><th></th><th>MCL</th><th>MAL</th><th>Posterior</th></tr><tr><td>Lung edge</td><td>Rib 6</td><td>Rib 8</td><td>T10</td></tr><tr><td>Parietal pleura</td><td>Rib 8</td><td>Rib 10</td><td>T12</td></tr></table>
+      <ul><li>9th ICS MAL → pleural cavity (costodiaphragmatic recess), not lung</li><li>Visceral pleura covers every lung surface, including the diaphragmatic surface</li><li>Pneumothorax air · hydrothorax fluid · hemothorax blood</li><li>Inspiration: diaphragm + external intercostals; quiet expiration passive</li><li>CXR: trachea = dark air column; lungs radiolucent</li></ul>`],
+    ["neu", `<h4>Organisation</h4><ul><li>CNS = brain + cord · PNS = 12 cranial + 31 spinal nerve pairs, ganglia, enteric plexuses, receptors</li><li>Sensory/afferent → integrative (interneurons) → motor/efferent</li><li>Somatic (voluntary) · autonomic (sympathetic fight/flight, parasympathetic rest/digest) · enteric ("brain of the gut")</li></ul>
+      <h4>Structures</h4><ul><li>Meninges: dura → arachnoid → pia</li><li>Brain: gray outside; cord: H-shaped gray inside</li><li>Corpus callosum: rostrum, genu, body, splenium</li><li>Diencephalon: thalamus (80%, sensory relay), hypothalamus (homeostasis), epithalamus (pineal)</li><li>Brainstem: midbrain → pons (anterior bulge) → medulla (pyramids, olives; foramen magnum)</li><li>Cerebellum: dorsal to pons, over the 4th ventricle; damage → <b>ataxia</b></li><li>Basal nuclei: caudate, putamen, globus pallidus · limbic system = emotional brain</li></ul>
+      <h4>CSF &amp; cord</h4><ul><li>Choroid plexus → lateral ventricles → interventricular foramen → 3rd → <b>cerebral aqueduct</b> → 4th → Luschka (2) + Magendie → subarachnoid space; block = hydrocephalus</li><li>Cord: foramen magnum → <b>L1–L2</b> (conus); filum terminale to the coccyx</li><li>LP: fetal position; iliac crest = <b>L4</b>; needle at L3–L4 / L4–L5</li></ul>
+      <h4>Imaging</h4><ul><li>Sagittal MRI: hemisphere, corpus callosum, thalamus, cerebellum, midbrain, pons, medulla</li></ul>`],
+    ["end", `<h4>Pituitary (sella turcica, under the optic chiasm)</h4><table><tr><th>Lobe</th><th>Link</th><th>Hormones</th></tr><tr><td>Posterior (neuro-)</td><td>Nervous: hypothalamo-hypophyseal tract</td><td>ADH, oxytocin (made in supraoptic & paraventricular nuclei)</td></tr><tr><td>Anterior (adeno-)</td><td>Vascular: portal system</td><td>FLAT PiG: FSH, LH, ACTH, TSH, PRL, GH</td></tr></table>
+      <ul><li>↓ADH = diabetes insipidus · ↑ADH = SIADH · GH: gigantism (before plates close) vs acromegaly (after) · ↑ACTH = Cushing disease · ↑PRL = galactorrhea + amenorrhea · tumor → bitemporal hemianopia</li></ul>
+      <h4>Thyroid &amp; parathyroids</h4><ul><li>H-shaped, 2 lobes + isthmus over the anterior <b>trachea</b> → trachea is BEHIND it</li><li>T3/T4 (Graves: neck mass + exophthalmos; cretinism) · calcitonin ↓Ca²⁺</li><li>Parathyroids: 2 pairs on the posterior thyroid; PTH ↑Ca²⁺; loss → tetany</li></ul>
+      <h4>Suprarenals</h4><ul><li>Between the superomedial kidney and the diaphragm; renal fascia (to the crura); fascial septum from the kidney</li><li>Cortex: aldosterone (salt) · cortisol (sugar) · androgens (sex) — essential to life · Medulla: epinephrine, norepinephrine</li></ul>
+      <h4>Pancreas</h4><ul><li>Islets: insulin ↓glucose (lack = diabetes mellitus) · Acini: enzymes → main duct + bile duct → ampulla → 2nd part of duodenum</li></ul>
+      <h4>Male</h4><ul><li>Tunica vaginalis (hydrocele = fluid, glows; hematocele = blood) vs tunica albuginea (septa)</li><li>Seminiferous tubules → rete testis → efferent ductules → epididymis → ductus deferens</li><li>Spermatic cord: ductus deferens, testicular artery, pampiniform plexus, lymphatics, nerves; varicocele L > R (L testicular vein → L renal vein)</li><li>Prostate below the bladder; prostatic urethra</li></ul>
+      <h4>Female</h4><ul><li>Ovary: mesovarium (posterior broad ligament), suspensory ligament (lateral pelvic wall, ovarian vessels), ovarian ligament (to the uterus)</li><li>Peritoneum drapes uterus, tubes, ovaries · follicle → estrogen (FSH); corpus luteum → progesterone (LH)</li></ul>`]
+  ];
+  $("summary").className = "sum";
+  $("summary").innerHTML = SUM.map(([k, html], i) => { const s = M.SYS[k]; return `<details ${i === 0 ? "open" : ""}><summary><span class="pill" style="--c:${s.color}">${s.lec}</span>&nbsp; ${esc(s.name)} · ${s.exam} exam questions</summary>${html}</details>`; }).join("");
+
+  M.Quiz.init();
+  if (!location.hash) { let last = null; try { last = localStorage.getItem("mbs5130.tab"); } catch (e) {} if (last && last !== "home") location.hash = last; }
+  route();
+})();

@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MBS 5130 Anatomy Final Prep</title>
+<meta name="claude:search" content="An interactive anatomy final-exam study app with a rotatable 3D translucent body, a zoomed regional relations viewer, normal radiology schematics, mini-labs and a 140-question bank with a 30-question mock final. Learners click organs, rotate views, quiz themselves blind and track scores. Dark slate study dashboard, like a flashcard and question-bank trainer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo">5130</span><div><b>Anatomy Final Prep</b><small>MBS 5130 · Lectures 8–14</small></div></div>
+  <nav id="nav" class="scroll">
+    <a href="#home">Home</a>
+    <a href="#quiz">Question Bank</a>
+    <a href="#body">Body &amp; Relations 3D</a>
+    <a href="#imaging">Imaging Lab</a>
+    <a href="#labs">Mini-Labs</a>
+    <a href="#drill">Relations Drill</a>
+    <a href="#summary">Summary Sheets</a>
+  </nav>
+  <div class="top-right">
+    <div class="score" id="score-live" title="Question bank score this session / all time"><span id="score-sess">0/0</span><small id="score-all">all-time 0%</small></div>
+    <button class="icon-btn" id="theme-btn" aria-label="Toggle light or dark mode">☾</button>
+  </div>
+</header>
+
+<main>
+<!-- HOME -->
+<section id="tab-home" class="tab">
+  <div class="hero">
+    <div>
+      <h1>Connect the systems. That's the exam.</h1>
+      <p class="lead">30 single-best-answer questions, 2 points each, no penalty for guessing, no curve. Expect relations across systems (what's behind the thyroid? behind the stomach?) and <b>normal</b> radiographs only.</p>
+      <div class="row gap">
+        <a class="btn primary" href="#quiz" data-launch="mock">Start 30-question Mock Final</a>
+        <a class="btn" href="#body">Open 3D relations</a>
+      </div>
+    </div>
+    <div class="card blueprint">
+      <h3 class="bp-h">Exam blueprint <span class="muted sm">30 Q · 60 pts</span></h3>
+      <div id="blueprint"></div>
+    </div>
+  </div>
+  <div class="grid3" id="launch-cards"></div>
+  <div class="card">
+    <div class="row between"><h3>Mastery by system</h3><button class="btn sm ghost" id="reset-all">Reset all progress</button></div>
+    <div id="mastery"></div>
+  </div>
+  <div class="card">
+    <h3>Scope filter (from Dr. Ettarh's review)</h3>
+    <div class="cols2">
+      <div><h4 class="good">In scope</h4><ul>
+        <li>Features &amp; relations: heart, kidneys, bladder, stomach, liver, gallbladder, trachea, thyroid, suprarenals, uterus, ovaries</li>
+        <li>Normal imaging: chest X-ray, barium/double-contrast GI, urogram &amp; transverse CT, sagittal brain MRI</li>
+        <li>Isometric / concentric / eccentric; tendon vs aponeurosis</li>
+        <li>Pituitary lobes and linking hormones to their organ</li>
+        <li>Lung vs pleura rib levels; CSF flow; lumbar puncture landmarks</li>
+      </ul></div>
+      <div><h4 class="bad">Not tested</h4><ul>
+        <li>Individual muscle names, muscle-shape examples, origin vs insertion</li>
+        <li>Retinacula and synovial sheaths as stand-alone trivia</li>
+        <li>Named peripheral vessels (subclavian, brachial…) and tiny relations like lymph nodes</li>
+        <li>GI arteries beyond celiac, SMA and IMA</li>
+        <li>Deep neuroanatomy beyond major CNS structures</li>
+      </ul></div>
+    </div>
+  </div>
+</section>
+
+<!-- BODY 3D -->
+<section id="tab-body" class="tab" hidden>
+  <div class="body-grid">
+    <div class="card vp-card">
+      <div class="vp-head">
+        <h3>Full body · drag to rotate 360°</h3>
+        <div class="row gap wrap">
+          <button class="btn sm" id="fs-btn" aria-pressed="false" title="Show the full body and ZOOM side by side, full screen">⛶ Full screen</button>
+          <label class="switch"><input type="checkbox" id="bq-toggle"><span></span>Blind Quiz Mode</label>
+          <label class="switch"><input type="checkbox" id="spin-toggle"><span></span>Spin</label>
+          <label class="switch" title="Zoom with the mouse wheel or a pinch"><input type="checkbox" id="wheel-toggle" checked><span></span>Scroll/pinch zoom</label>
+          <select id="sex-sel" aria-label="Pelvis"><option value="m">Male pelvis</option><option value="f">Female pelvis</option></select>
+        </div>
+      </div>
+      <div class="row gap wrap snaps">
+        <button class="chip" data-snap="ant">Anterior</button><button class="chip" data-snap="post">Posterior</button>
+        <button class="chip" data-snap="ll">Left lateral</button><button class="chip" data-snap="rl">Right lateral</button>
+        <button class="chip" data-snap="sup">Superior</button><button class="chip" data-snap="reset">Reset view</button>
+      </div>
+      <div class="bq-bar" id="bq-bar" hidden>
+        <div id="bq-prompt"></div>
+        <div class="row gap"><span id="bq-score" class="muted"></span><button class="btn sm" id="bq-skip">Skip</button><button class="btn sm primary" id="bq-next" hidden>Next organ</button><button class="btn sm ghost" id="bq-reset">Reset</button></div>
+      </div>
+      <div class="vp" id="v-body"><div class="tip" id="v-body-tip" hidden></div><div class="zoom-ctl"><button class="zbtn" data-zoom="in" data-vp="body" aria-label="Zoom in"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15 15l5.5 5.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M7 10h6M10 7v6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button><button class="zbtn" data-zoom="out" data-vp="body" aria-label="Zoom out"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15 15l5.5 5.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M7 10h6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div><div class="vp-hint" id="vp-hint">Drag to rotate · scroll/pinch or +/− to zoom · click an organ</div></div>
+      <div id="organ-chips" class="row gap wrap chips"></div>
+    </div>
+    <div class="right-col">
+      <div class="card vp-card">
+        <div class="vp-head">
+          <h3 id="zoom-title">ZOOM</h3>
+          <label class="switch"><input type="checkbox" id="lbl-toggle" checked><span></span>Labels</label>
+        </div>
+        <div class="row gap wrap snaps">
+          <button class="chip" data-zsnap="ant">Front</button><button class="chip" data-zsnap="post">Back</button><button class="chip" data-zsnap="ll">Left</button><button class="chip" data-zsnap="rl">Right</button><button class="chip" data-zsnap="sup">Top</button>
+        </div>
+        <div class="row gap wrap snaps"><span class="muted sm">Relation lens:</span><span id="lens-btns" class="row gap wrap"></span></div>
+        <div class="vp zoomvp" id="v-zoom"><div id="v-zoom-labels"></div><div class="zoom-ctl"><button class="zbtn" data-zoom="in" data-vp="zoom" aria-label="Zoom in"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15 15l5.5 5.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M7 10h6M10 7v6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button><button class="zbtn" data-zoom="out" data-vp="zoom" aria-label="Zoom out"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15 15l5.5 5.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M7 10h6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div><div class="toast" id="v-zoom-toast"></div><button class="btn sm jump" id="zoom-jump" hidden></button></div>
+      </div>
+      <div class="card" id="rel-card"></div>
+      <div class="card qc-card" id="qc-card" hidden></div>
+    </div>
+  </div>
+</section>
+
+<!-- IMAGING -->
+<section id="tab-imaging" class="tab" hidden>
+  <div class="row between wrap gap">
+    <div><h2>Normal Radiology Lab</h2><p class="muted">Normal anatomy only, as on the exam. Radiographs are viewed as if facing the patient: the patient's <b>right is on your left</b>. CT is viewed from the feet.</p></div>
+    <div class="seg" id="img-mode"><button data-mode="explore" class="on">Explore</button><button data-mode="blind">Blind Pinpoint</button></div>
+  </div>
+  <div class="row gap wrap" id="img-tabs"></div>
+  <div class="img-grid">
+    <div class="card film-card"><div id="film" class="film"></div></div>
+    <div class="card" id="img-side"></div>
+  </div>
+</section>
+
+<!-- LABS -->
+<section id="tab-labs" class="tab" hidden>
+  <div class="row gap wrap" id="lab-tabs">
+    <button class="chip on" data-lab="flow">Heart blood-flow tracer</button>
+    <button class="chip" data-lab="pleura">Lung vs pleura needle</button>
+    <button class="chip" data-lab="muscle">Muscle contraction</button>
+    <button class="chip" data-lab="pit">Pituitary &amp; endocrine matcher</button>
+  </div>
+  <div id="lab-body"></div>
+</section>
+
+<!-- DRILL -->
+<section id="tab-drill" class="tab" hidden>
+  <div class="row between wrap gap">
+    <div><h2>Cross-System Relations Drill</h2><p class="muted">Rapid-fire "what's behind / in front / above / below?" Answer fast; misses come back sooner.</p></div>
+    <div class="seg" id="drill-mode"><button data-m="rapid" class="on">Rapid-fire 60 s</button><button data-m="cards">Flashcards</button></div>
+  </div>
+  <div class="card drill" id="drill-card"></div>
+</section>
+
+<!-- QUIZ -->
+<section id="tab-quiz" class="tab" hidden>
+  <div class="card quiz-setup" id="quiz-setup">
+    <div class="row between wrap gap">
+      <h2>Question Bank · 140</h2>
+      <div class="seg" id="q-mode"><button data-m="practice" class="on">Practice</button><button data-m="mock">30-Q Mock Final</button></div>
+    </div>
+    <div id="q-practice-opts">
+      <p class="muted">Filter by lecture</p>
+      <div class="row gap wrap" id="q-filters"></div>
+      <div class="row gap wrap mt">
+        <select id="q-pool" aria-label="Question pool"><option value="all">All questions</option><option value="unseen">Unseen only</option><option value="missed">Missed before</option><option value="flagged">Flagged only</option></select>
+        <select id="q-tag" aria-label="Question type"><option value="">Any type</option><option value="rel">Relations</option><option value="img">Imaging</option><option value="vig">Clinical vignettes</option><option value="con">Concepts &amp; features</option></select>
+        <button class="btn primary" id="q-start">Start practice</button>
+        <span class="muted" id="q-count"></span>
+      </div>
+    </div>
+    <div id="q-mock-opts" hidden>
+      <p>30 questions drawn at random in the exact exam ratio: Muscular 4 · Cardio 4 · Urinary 4 · Digestive 5 · Respiratory 4 · Nervous 4 · Endocrine/Repro 5. No feedback until you submit; questions you've had in earlier mocks are drawn last.</p>
+      <div class="row gap wrap"><button class="btn primary" id="m-start">Start Mock Final</button><span class="muted" id="m-hist"></span></div>
+    </div>
+  </div>
+  <div id="quiz-run"></div>
+</section>
+
+<!-- SUMMARY -->
+<section id="tab-summary" class="tab" hidden>
+  <h2>Summary Sheets</h2>
+  <p class="muted">High-yield, slide-based. Tap a system to expand.</p>
+  <div id="summary"></div>
+</section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="js/questions.js"></script>
+<script src="js/anatomy.js"></script>
+<script src="js/silhouette.js"></script>
+<script src="js/organs.js"></script>
+<script src="js/links.js"></script>
+<script src="js/body3d.js"></script>
+<script src="js/imaging.js"></script>
+<script src="js/labs.js"></script>
+<script src="js/quiz.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
