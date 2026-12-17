@@ -27,20 +27,38 @@
     g.setIndex(idx); g.computeVertexNormals();
     return g;
   }
-  function material(def, mode) {
+  // tissue texture per structure: [kind, repeatU, repeatV, bumpScale, roughness]
+  const TEX = {
+    heart: ["myo", 3, 2, 0.012, 0.48], coronary: ["vessel", 6, 1, 0.004, 0.4], aorta: ["vessel", 8, 1, 0.004, 0.38], svc: ["vessel", 4, 1, 0.004, 0.4], ivc: ["vessel", 6, 1, 0.004, 0.4], pulmtrunk: ["vessel", 4, 1, 0.004, 0.4], pulmveins: ["vessel", 4, 1, 0.004, 0.4],
+    rlung: ["lung", 3, 2, 0.01, 0.62], llung: ["lung", 3, 2, 0.01, 0.62], bronchi: ["cartilage", 2, 1, 0.003, 0.45],
+    brain: ["cortex", 4, 3, 0.016, 0.55], cerebellum: ["folia", 2, 1, 0.012, 0.55], brainstem: ["tissue", 2, 1, 0.006, 0.5], spinalcord: ["tissue", 10, 1, 0.004, 0.5],
+    pancreas: ["lobule", 6, 1, 0.014, 0.6], liver: ["capsule", 3, 2, 0.004, 0.36], gallbladder: ["capsule", 2, 1, 0.003, 0.3], spleen: ["capsule", 3, 2, 0.005, 0.42],
+    stomach: ["rugae", 6, 1, 0.008, 0.48], duodenum: ["rugae", 6, 1, 0.006, 0.48], smallint: ["rugae", 30, 1, 0.006, 0.46], largeint: ["rugae", 20, 1, 0.006, 0.5], esophagus: ["rugae", 10, 1, 0.005, 0.46],
+    rkidney: ["kidney", 2, 2, 0.006, 0.42], lkidney: ["kidney", 2, 2, 0.006, 0.42], radrenal: ["lobule", 2, 2, 0.008, 0.55], ladrenal: ["lobule", 2, 2, 0.008, 0.55],
+    trachea: ["cartilage", 6, 1, 0.004, 0.42], larynx: ["cartilage", 2, 2, 0.004, 0.42], thyroid: ["lobule", 3, 1, 0.008, 0.5]
+  };
+  function material(def, mode, id) {
     const c = new THREE.Color(def.color);
     if (def.bone) return new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, transparent: true, opacity: mode === "zoom" ? 0.32 : 0.26, depthWrite: false });
     if (def.ghost) return new THREE.MeshStandardMaterial({ color: c, transparent: true, opacity: 0.07, depthWrite: false, side: THREE.DoubleSide });
     const op = def.glass ? def.glass : 0.96;
     c.offsetHSL(0, 0.14, -0.02);
-    const m = new THREE.MeshPhysicalMaterial({ vertexColors: !!def.vc, color: c, emissive: c, emissiveIntensity: 0.24, roughness: 0.34, metalness: 0.0, clearcoat: 0.45, clearcoatRoughness: 0.3, transparent: true, opacity: op, side: def.parts[0] && def.parts[0].d ? THREE.DoubleSide : THREE.FrontSide, depthWrite: !def.glass });
-    return M.Silhouette ? M.Silhouette.addRim(m, def.glass ? 0.7 : 0.5) : m;
+    if (def.vcAbs) c.set(0xffffff); // vertex colours carry the full tissue colour (myocardium, fat in the grooves, red arteries / blue veins)
+    const tx = TEX[id] || ["tissue", 2, 2, 0.006, 0.5], T = M.Tex ? M.Tex.get(tx[0], tx[1], tx[2]) : null;
+    // moist tissue, not plastic: higher roughness, a soft low clearcoat, and a gentle self-glow that keeps the colour coding vivid
+    const m = new THREE.MeshPhysicalMaterial({ vertexColors: !!def.vc, color: c, emissive: c, emissiveIntensity: 0.16, roughness: tx[4], metalness: 0.0, clearcoat: 0.22, clearcoatRoughness: 0.42, transparent: true, opacity: op, side: def.parts[0] && def.parts[0].d ? THREE.DoubleSide : THREE.FrontSide, depthWrite: !def.glass });
+    if (def.vcAbs) { m.emissive = new THREE.Color(def.color); m.emissiveIntensity = 0.08; }
+    if (def.back) { m.side = THREE.BackSide; m.depthWrite = true; m.emissiveIntensity = 0.42; }
+    if (def.dbl) m.side = THREE.DoubleSide;
+    if (T) { m.map = T.map; m.bumpMap = T.bump; m.bumpScale = tx[3] * (mode === "zoom" ? 1 : 0.6); m.roughnessMap = T.rough; }
+    if (m.map) m.emissiveMap = m.map;
+    return M.Silhouette ? M.Silhouette.addRim(m, def.glass ? 0.6 : 0.3) : m;
   }
   function buildStruct(id, mode) {
     const def = S[id];
     const g = new THREE.Group();
     g.userData.sid = id;
-    const mat = material(def, mode);
+    const mat = material(def, mode, id);
     g.userData.mat = mat;
     g.userData.baseOpacity = mat.opacity;
     const add = (geo, p, r) => { const m = new THREE.Mesh(geo, mat); if (p) m.position.copy(v3(p)); if (r) m.rotation.set(r[0], r[1], r[2]); m.userData.sid = id; g.add(m); return m; };
@@ -49,11 +67,12 @@
       else if (pt.b) { add(new THREE.BoxGeometry(...pt.b.s), pt.b.p, pt.b.r); }
       else if (pt.c) { add(new THREE.ConeGeometry(pt.c.rad, pt.c.h, 14), pt.c.p, pt.c.r); }
       else if (pt.d) { add(diaphragmGeo()); }
-      else if (pt.g && M.OrganGeo && M.OrganGeo[pt.g]) { add(M.OrganGeo[pt.g](pt.side, pt)); }
+      else if (pt.g && M.OrganGeo && M.OrganGeo[pt.g]) { const L = M.OrganGeo._util.LOD; L.k = mode === "body" ? 0.55 : 1; add(M.OrganGeo[pt.g](pt.side, pt)); L.k = 1; }
       else if (pt.sph) { pt.sph.pts.forEach((p) => add(new THREE.SphereGeometry(pt.sph.rad, 12, 10), p)); }
       else if (pt.t) {
         const curve = new THREE.CatmullRomCurve3(pt.t.pts.map(v3));
-        add(new THREE.TubeGeometry(curve, Math.max(24, pt.t.pts.length * 10), pt.t.rad, 12, false));
+        const thin = pt.t.rad < 0.06; // ribs and other thin tubes don't need dense rings
+        add(new THREE.TubeGeometry(curve, Math.max(20, pt.t.pts.length * (thin ? 4 : mode === "body" ? 6 : 10)), pt.t.rad, thin ? 7 : mode === "body" ? 9 : 12, false));
         if (pt.t.haustra) {
           const tg = new THREE.TorusGeometry(pt.t.rad * 1.02, pt.t.rad * 0.16, 6, 18);
           for (let k = 2; k < 58; k++) {
@@ -110,13 +129,15 @@
       this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
       this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       el.appendChild(this.renderer.domElement);
-      this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 1.22;
-      this.scene.add(new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, 0.7));
-      const key = new THREE.DirectionalLight(0xffffff, 0.95); key.position.set(5, 12, 14); this.scene.add(key);
-      const fill = new THREE.DirectionalLight(0x93c5fd, 0.35); fill.position.set(-8, 4, 6); this.scene.add(fill);
-      const rim = new THREE.DirectionalLight(0x93c5fd, 0.9); rim.position.set(-4, 8, -14); this.scene.add(rim);
-      const rim2 = new THREE.DirectionalLight(0xc4b5fd, 0.5); rim2.position.set(6, -2, -12); this.scene.add(rim2);
-      this.camLight = new THREE.PointLight(0xffffff, 0.35, 0); this.camera.add(this.camLight); this.scene.add(this.camera);
+      this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 1.16;
+      this.renderer.localClippingEnabled = true;
+      // balanced 3-point anatomical lighting: soft warm key, cool fill, gentle rim (+ a weak camera light so the near face never goes black)
+      this.scene.add(new THREE.HemisphereLight(0xeef6ff, 0x221c2e, 0.55));
+      const key = new THREE.DirectionalLight(0xfff4e8, 0.95); key.position.set(6, 10, 12); this.scene.add(key);
+      const fill = new THREE.DirectionalLight(0xa9c8ff, 0.42); fill.position.set(-10, 3, 7); this.scene.add(fill);
+      const rim = new THREE.DirectionalLight(0xcfe3ff, 0.6); rim.position.set(-3, 9, -14); this.scene.add(rim);
+      const rim2 = new THREE.DirectionalLight(0xffe1d6, 0.28); rim2.position.set(7, -3, -11); this.scene.add(rim2);
+      this.camLight = new THREE.PointLight(0xffffff, 0.28, 0); this.camera.add(this.camLight); this.scene.add(this.camera);
       this.target = new THREE.Vector3(...opts.target);
       this.cur = { th: 0, ph: 0.05, r: opts.r }; this.goal = { ...this.cur };
       this.tgtGoal = this.target.clone();
@@ -162,7 +183,7 @@
       const p = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
       this.ray.setFromCamera(p, this.camera);
       const hits = this.ray.intersectObjects(this.pick, true);
-      for (const h of hits) { if (h.object.visible && h.object.userData.sid && h.object.material.opacity > 0.12) return { sid: h.object.userData.sid, e }; }
+      for (const h of hits) { const cp = h.object.material.clippingPlanes; if (cp && cp.some((pl) => pl.distanceToPoint(h.point) < 0)) continue; if (h.object.visible && h.object.userData.sid && h.object.material.opacity > 0.12) return { sid: h.object.userData.sid, e }; }
       return null;
     }
     hover(e) { if (!this.opts.onHover) return; const h = this.hit(e); this.opts.onHover(h, e); this.renderer.domElement.style.cursor = h ? "pointer" : "grab"; }
@@ -274,7 +295,7 @@
     window.scrollTo({ top: y, behavior: reduce ? "auto" : "smooth" });
   }
   function selectOrgan(key) {
-    if (st.sel) O[st.sel].focus.forEach((id) => { const g = bodyGroups[id]; g && (g.userData.mat.emissiveIntensity = 0.24); });
+    if (st.sel) O[st.sel].focus.forEach((id) => { const g = bodyGroups[id]; g && (g.userData.mat.emissiveIntensity = S[id].vcAbs ? 0.08 : 0.16); });
     st.sel = key; st.lens = "All";
     loadZoom(key); renderCard(); renderChips();
     M.QuickCheck && M.QuickCheck.show(key, st.blind);
@@ -294,7 +315,9 @@
       const lab = document.createElement("div"); lab.className = "lab" + (org.focus.includes(id) ? " focus" : ""); lab.dataset.sid = id;
       lab.textContent = d.name; $("v-zoom-labels").appendChild(lab); g.userData.label = lab;
     });
-    org.focus.forEach((id) => { const g = zoomGroups[id]; if (g) g.userData.mat.emissiveIntensity = 0.55; });
+    org.focus.forEach((id) => { const g = zoomGroups[id]; if (g) { g.userData.mat.emissiveIntensity = S[id].vcAbs ? 0.14 : S[id].glass ? 0.07 : 0.55; if (S[id].glass) { g.userData.mat.opacity = g.userData.baseOpacity = Math.max(g.userData.baseOpacity, 0.82); } } }); // a focused glass organ (lung) firms up so its fissures read
+    Object.entries(zoomGroups).forEach(([id, g]) => { if (isCutPart(id)) { setGroupVisible(g, false); g.userData.mat.clippingPlanes = cutPlane ? [cutPlane] : null; } });
+    st.cut = false; $("cut-btn").hidden = key !== "heart"; $("cut-btn").classList.remove("on"); $("cut-btn").setAttribute("aria-pressed", "false");
     const c = fbox.getCenter(new THREE.Vector3()); const fs = fbox.getSize(new THREE.Vector3());
     // surface samples (point + outward normal) per structure; label dots are re-anchored on these for each view
     const nm = new THREE.Matrix3();
@@ -312,9 +335,11 @@
     const half = (zoom.camera.fov * Math.PI) / 360, asp = Math.max(0.6, Math.min(1.8, zoom.camera.aspect || 1.4));
     const fitR = (ns.radius * 0.78) / Math.sin(Math.min(half, Math.atan(Math.tan(half) * asp)));
     const fm = Math.max(fs.x, fs.y, fs.z);
-    const r = Math.max(2.4, fm * 1.9 + 0.9, Math.min(12, fitR * 0.62, fm * 3 + 1.3));
-    zoom.spin = false; st.zHome = { ctr: ctr.clone(), r }; st.viewSid = null;
-    zoom.playIntro({ th: 0.55, ph: 0.22, r }, reduce ? 1 : 2600);
+    const r = 1.1 * Math.max(2.4, fm * 1.9 + 0.9, Math.min(12, fitR * 0.62, fm * 3 + 1.3)); // +10% breathing room around the neighbourhood
+    zoom.spin = false; st.viewSid = null;
+    zoom.scene.updateMatrixWorld(true); const dd = defaultDir(org.focus, c, r);
+    st.zHome = { ctr: ctr.clone(), r, th: dd.th, ph: dd.ph };
+    zoom.playIntro({ th: dd.th, ph: dd.ph, r }, reduce ? 1 : 2600);
     $("zoom-title").textContent = st.blind ? "ZOOM — ? + neighbors" : "ZOOM — " + org.name;
     renderLensBtns(); applyLens(); zoom.dirty = true;
   }
@@ -322,17 +347,18 @@
   // pick, for each structure, a point on its surface that the camera can actually see: the ray from the camera must hit that structure first
   function firstHit(to, want) {
     const cam = zoom.camera.position, d = aV.copy(to).sub(cam), len = d.length(); aRay.set(cam, d.divideScalar(len)); aRay.far = len + 0.02;
-    for (const h of aRay.intersectObjects(zoom.pick, true)) { const o = h.object, sid = o.userData.sid; if (!o.visible || !sid) continue; if (sid === want ? o.material.opacity > 0.12 : o.material.opacity > 0.4) return h; } // translucent bone/glass never hides what's behind it
+    for (const h of aRay.intersectObjects(zoom.pick, true)) { const o = h.object, sid = o.userData.sid; if (!o.visible || !sid || clippedAway(h)) continue; if (sid === want ? o.material.opacity > 0.12 : o.material.opacity > 0.55) return h; } // translucent bone/glass never hides what's behind it
     return null;
   }
   function computeAnchors() {
     const cam = zoom.camera.position;
     Object.entries(zoomGroups).forEach(([id, g]) => {
-      const smp = g.userData.samples; if (!smp || !smp.length) return;
+      const smp = g.userData.samples; if (!smp || !smp.length || !g.visible) return;
       let ctrN = null; if (g.userData.focus) { ctrN = aC.copy(g.userData.center).project(zoom.camera).clone(); }
       const cands = [];
       for (const s of smp) {
-        const toCam = aV.copy(cam).sub(s.p).normalize(); const face = s.n ? s.n.dot(toCam) : 0.5; if (face < 0.2) continue;
+        const cpl = g.userData.mat.clippingPlanes; if (cpl && cpl.some((pl) => pl.distanceToPoint(s.p) < 0)) continue;
+        const toCam = aV.copy(cam).sub(s.p).normalize(); let face = s.n ? s.n.dot(toCam) : 0.5; if (g.userData.mat.side === THREE.BackSide) face = -face; if (face < 0.2) continue;
         let pref; if (ctrN) { const q = aC.copy(s.p).project(zoom.camera); pref = Math.hypot(q.x - ctrN.x, q.y - ctrN.y) * 2.2; } else pref = s.p.distanceTo(st.zFocusC) / st.zScale;
         cands.push({ s, score: pref - 0.45 * face });
       }
@@ -340,7 +366,7 @@
       let pick = null;
       const ok = (h) => { if (!h || h.object.userData.sid !== id) return null; // confirm the exact screen pixel also shows this structure (no grazing edges)
         const v = aC.copy(h.point).project(zoom.camera); aRay.setFromCamera({ x: v.x, y: v.y }, zoom.camera); aRay.far = Infinity;
-        const h2 = aRay.intersectObjects(zoom.pick, true).find((x) => x.object.visible && x.object.userData.sid && (x.object.userData.sid === id ? x.object.material.opacity > 0.12 : x.object.material.opacity > 0.4));
+        const h2 = aRay.intersectObjects(zoom.pick, true).find((x) => x.object.visible && x.object.userData.sid && !clippedAway(x) && (x.object.userData.sid === id ? x.object.material.opacity > 0.12 : x.object.material.opacity > 0.55));
         return h2 && h2.object.userData.sid === id ? h.point.clone() : null; };
       for (let i = 0; i < Math.min(14, cands.length) && !pick; i++) pick = ok(firstHit(cands[i].s.p, id));
       for (let i = 14; i < cands.length && !pick; i += 6) pick = ok(firstHit(cands[i].s.p, id)); // fall back to any visible sample
@@ -369,7 +395,7 @@
     host.classList.toggle("intro", !!zoom.intro);
     Object.entries(zoomGroups).forEach(([id, g]) => {
       const lab = g.userData.label; if (!lab) return;
-      const hiddenByBlind = st.blind && !lab.classList.contains("rev");
+      const hiddenByBlind = (st.blind && !lab.classList.contains("rev")) || !g.visible || (st.cut && !CUTKEEP.has(id) && !isCutPart(id));
       tmpV.copy(g.userData.anchor || g.userData.center).project(zoom.camera);
       const off = tmpV.z > 1 || Math.abs(tmpV.x) > 1.02 || Math.abs(tmpV.y) > 1.02;
       const vis = show && !off && !hiddenByBlind;
@@ -416,22 +442,43 @@
   }
   function applyLens() {
     if (st.viewSid) homeView(false);
-    const ids = lensIds(st.lens);
+    const ids = st.cut ? new Set([...CUTKEEP, ...Object.keys(zoomGroups).filter(isCutPart)]) : lensIds(st.lens);
     Object.entries(zoomGroups).forEach(([id, g]) => {
       const m = g.userData.mat; const on = !ids || ids.has(id);
       m.opacity = on ? g.userData.baseOpacity : 0.1;
-      if (!O[st.sel].focus.includes(id)) m.emissiveIntensity = ids && on ? 0.6 : 0.24;
+      if (!O[st.sel].focus.includes(id)) m.emissiveIntensity = S[id].vcAbs ? 0.08 : S[id].back ? 0.42 : ids && on ? (st.cut ? 0.12 : 0.6) : 0.16;
     });
-    const snap = { Anterior: [0, 0.1], Posterior: [Math.PI, 0.1], Superior: [0.2, 1.3], Inferior: [0.2, -1.2], Lateral: [Math.PI / 2, 0.1], Medial: [Math.PI / 2, 0.1] }[st.lens];
+    const snap = st.cut ? null : { Anterior: [0, 0.1], Posterior: [Math.PI, 0.1], Superior: [0.2, 1.3], Inferior: [0.2, -1.2], Lateral: [Math.PI / 2, 0.1], Medial: [Math.PI / 2, 0.1] }[st.lens];
     if (snap) zoom.snap(snap[0], snap[1]);
     zoom.dirty = true; placeLabels();
   }
 
+  /* ---------- Heart cutaway (anterior wall removed → 4 chambers, valves, chordae, papillary muscles) ---------- */
+  const CUTKEEP = new Set(["heart", "coronary"]);
+  const isCutPart = (id) => !!(S[id] && S[id].cut);
+  let cutPlane = null;
+  function setGroupVisible(g, on) { g.visible = on; g.traverse((o) => (o.visible = on)); }
+  function setCut(on) {
+    st.cut = !!on && st.sel === "heart"; const b = $("cut-btn"); b.classList.toggle("on", st.cut); b.setAttribute("aria-pressed", st.cut);
+    if (!cutPlane && M.OrganGeo) { const F = M.OrganGeo._util.heartFrame; cutPlane = new THREE.Plane(F.HF.clone().negate(), F.HF.dot(F.HC) + 0.004); }
+    Object.entries(zoomGroups).forEach(([id, g]) => {
+      const m = g.userData.mat;
+      if (isCutPart(id)) { setGroupVisible(g, st.cut); m.clippingPlanes = S[id].noclip ? null : [cutPlane]; m.needsUpdate = true; }
+      else if (id === "heart" || id === "coronary") { m.clippingPlanes = st.cut ? [cutPlane] : null; m.side = st.cut && id === "heart" ? THREE.DoubleSide : THREE.FrontSide; m.needsUpdate = true; }
+    });
+    if (st.viewSid) markView(null);
+    applyLens();
+    if (st.cut) { const F = M.OrganGeo._util.heartFrame; zoom.tgtGoal.copy(F.HC); zoom.snap(Math.atan2(F.HF.x, F.HF.z), Math.asin(F.HF.y), Math.min(zoom.goal.r, 3.4)); flashToast("Cutaway · anterior wall removed — tap a label for its best view", "long"); }
+    else if (st.zHome) { zoom.tgtGoal.copy(st.zHome.ctr); }
+    st.anchorKey = null; zoom.dirty = true;
+  }
+
   /* ---------- tap a ZOOM label: least-blocked vantage point for that structure ---------- */
   const vRay = new THREE.Raycaster();
+  const clippedAway = (h) => { const cp = h.object.material && h.object.material.clippingPlanes; return !!(cp && cp.some((pl) => pl.distanceToPoint(h.point) < 0)); };
   function occluderHit(origin, pt) {
     const d = pt.clone().sub(origin), len = d.length(); vRay.set(origin, d.divideScalar(len)); vRay.far = len + 0.05;
-    for (const h of vRay.intersectObjects(zoom.pick, true)) { const m = h.object.material; if (h.object.visible && h.object.userData.sid && m.opacity > 0.25) return h.object.userData.sid; }
+    for (const h of vRay.intersectObjects(zoom.pick, true)) { const m = h.object.material; if (h.object.visible && h.object.userData.sid && m.opacity > 0.55 && !clippedAway(h)) return h.object.userData.sid; }
     return null;
   }
   function viewWords(d) {
@@ -441,6 +488,19 @@
     let w = p.join("-") || (d.y > 0 ? "superior" : "inferior");
     if (p.length && Math.abs(d.y) > 0.45) w += d.y > 0 ? ", from above" : ", from below";
     return w;
+  }
+  // default ZOOM vantage: a pleasant 3/4 angle, front-first, but turned to the back or side when the focus organ is hidden from the front
+  function defaultDir(ids, ctr, r) {
+    const pts = []; ids.forEach((id) => { const g = zoomGroups[id]; if (!g || !g.userData.samples) return; const smp = g.userData.samples; for (let i = 0; i < 12; i++) pts.push(smp[Math.floor((i * smp.length) / 12)].p); });
+    if (!pts.length) return { th: 0.55, ph: 0.22 };
+    const set = new Set(ids), far = Math.max(r, 6) * 1.6; let best = null;
+    for (const ph of [0.22, -0.12]) for (const th of [0.55, -0.55, Math.PI - 0.55, Math.PI + 0.55, Math.PI / 2, -Math.PI / 2]) {
+      const d = new THREE.Vector3(Math.sin(th) * Math.cos(ph), Math.sin(ph), Math.cos(th) * Math.cos(ph)), o = ctr.clone().addScaledVector(d, far);
+      let seen = 0; pts.forEach((pt) => { if (set.has(occluderHit(o, pt))) seen++; });
+      const score = seen / pts.length + 0.14 * d.z + (ph > 0 ? 0.04 : 0);
+      if (!best || score > best.score) best = { score, th, ph };
+    }
+    return best;
   }
   function bestView(sid) {
     const g = zoomGroups[sid]; if (!g || !st.zHome) return;
@@ -479,7 +539,7 @@
   function homeView(animate) {
     if (!st.zHome) return; const had = st.viewSid;
     markView(null); zoom.tgtGoal.copy(st.zHome.ctr);
-    if (animate) { zoom.snap(0.55, 0.22, st.zHome.r); if (had) flashToast("Overview"); }
+    if (animate) { zoom.snap(st.zHome.th, st.zHome.ph, st.zHome.r); if (had) flashToast("Overview"); }
   }
 
   function zoomPick(sid) {
@@ -578,6 +638,7 @@
       if (b.dataset.org) { selectOrgan(b.dataset.org); snapToZoom(); }
       else if (b.dataset.snap) { const v = { ant: [0, 0.05], post: [Math.PI, 0.05], ll: [Math.PI / 2, 0.05], rl: [-Math.PI / 2, 0.05], sup: [0, 1.35], reset: [0, 0.05] }[b.dataset.snap]; body.snap(v[0], v[1], b.dataset.snap === "reset" ? 27 : null); }
       else if (b.dataset.zsnap) { if (st.viewSid) homeView(false); const v = { ant: [0, 0.1], post: [Math.PI, 0.1], ll: [Math.PI / 2, 0.1], rl: [-Math.PI / 2, 0.1], sup: [0.01, 1.35] }[b.dataset.zsnap]; zoom.snap(v[0], v[1]); }
+      else if (b.id === "cut-btn") setCut(!st.cut);
       else if (b.dataset.zoom) { (b.dataset.vp === "zoom" ? zoom : body).zoomBy(b.dataset.zoom === "in" ? 0.8 : 1.25); }
       else if (b.dataset.lens) { st.lens = b.dataset.lens; renderLensBtns(); applyLens(); }
       else if (b.id === "bq-next" || b.id === "bq-skip") newQuiz();
@@ -635,7 +696,7 @@
     if (miniKey !== key) {
       miniKey = key; mini.scene.children.filter((c) => c.userData.sid || c.userData.mini).forEach((c) => mini.scene.remove(c));
       const org = O[key], fb = new THREE.Box3();
-      org.zoom.forEach((id) => { const d = S[id]; if (d.sex && d.sex !== st.sex) return; const g = buildStruct(id, "zoom"); g.userData.mini = true; mini.scene.add(g); if (org.focus.includes(id)) { g.userData.mat.emissiveIntensity = 0.55; fb.union(new THREE.Box3().setFromObject(g)); } else { g.userData.mat.opacity *= 0.55; } });
+      org.zoom.forEach((id) => { const d = S[id]; if ((d.sex && d.sex !== st.sex) || d.cut) return; const g = buildStruct(id, "zoom"); g.userData.mini = true; mini.scene.add(g); if (org.focus.includes(id)) { g.userData.mat.emissiveIntensity = 0.55; fb.union(new THREE.Box3().setFromObject(g)); } else { g.userData.mat.opacity *= 0.55; } });
       const c = fb.getCenter(new THREE.Vector3()), fs = fb.getSize(new THREE.Vector3()), r = Math.max(2.8, Math.max(fs.x, fs.y, fs.z) * 3.4 + 1.6);
       mini.target.copy(c); mini.tgtGoal.copy(c); mini.playIntro({ th: 0.55, ph: 0.22, r }, reduce ? 1 : 1800);
     } else mini.playIntro({ ...mini.goal }, reduce ? 1 : 1200);
@@ -652,5 +713,5 @@
     };
     setTimeout(go, 40);
   }
-  M.Body3D = { open: open3D, mini: showMini, init, retheme, select: (k) => st.built && selectOrgan(k), dbg: () => ({ body, zoom }), dbgAnchors: () => { const rc = new THREE.Raycaster(); return Object.entries(zoomGroups).map(([id, g]) => { if (!g.userData.anchor) return [id, "none"]; const v = g.userData.anchor.clone().project(zoom.camera); rc.setFromCamera(new THREE.Vector2(v.x, v.y), zoom.camera); const h = rc.intersectObjects(zoom.pick, true).find((x) => x.object.visible && (x.object.userData.sid === id ? x.object.material.opacity > 0.12 : x.object.material.opacity > 0.4)); return [id, h ? h.object.userData.sid : "nothing", g.userData.hidden ? "behind" : ""]; }); } };
+  M.Body3D = { open: open3D, mini: showMini, init, retheme, select: (k) => st.built && selectOrgan(k), dbg: () => ({ body, zoom }), dbgAnchors: () => { const rc = new THREE.Raycaster(); return Object.entries(zoomGroups).map(([id, g]) => { if (!g.userData.anchor) return [id, "none"]; const v = g.userData.anchor.clone().project(zoom.camera); rc.setFromCamera(new THREE.Vector2(v.x, v.y), zoom.camera); const h = rc.intersectObjects(zoom.pick, true).find((x) => x.object.visible && !clippedAway(x) && (x.object.userData.sid === id ? x.object.material.opacity > 0.12 : x.object.material.opacity > 0.55)); return [id, h ? h.object.userData.sid : "nothing", g.userData.hidden ? "behind" : ""]; }); } };
 })();

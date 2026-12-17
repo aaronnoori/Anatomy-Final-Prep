@@ -411,3 +411,52 @@ a{color:var(--acc)}
 #v-zoom-leaders .ld.bh:not(.dot){stroke-dasharray:3 3}
 #v-zoom-leaders .dot.bh{fill:var(--bg);stroke:var(--ink);stroke-width:1.4}
 #v-zoom-leaders .dot.bh.f{stroke:var(--acc)}
+
+/* question bank: 2-column layout with sticky Question Map */
+.qlayout{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:18px;align-items:start}
+.qmain{min-width:0;display:flex;flex-direction:column;gap:14px}
+.qmap{position:sticky;top:84px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:var(--sh-sm)}
+.qm-toggle{display:none}
+.qm-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:14px}
+.qm-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px}
+.qm-stats>div{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:6px 4px;text-align:center;display:flex;flex-direction:column;gap:1px}
+.qm-stats b{font-size:17px;line-height:1.1}.qm-stats small{font-size:11px;color:var(--mut);font-weight:600}
+.qm-stats span{font-size:11px;color:var(--mut);font-weight:600}
+.qm-stats .amb{color:var(--amb)}
+.qm-filt{display:flex;gap:4px;margin-bottom:10px}
+.qm-filt button{flex:1;min-height:30px;border-radius:8px;border:1px solid var(--line);background:var(--card2);color:var(--mut);font:600 12px Inter,sans-serif;cursor:pointer}
+.qm-filt button.on{border-color:var(--acc);color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,var(--card2))}
+.qm-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;max-height:min(46vh,340px);overflow-y:auto;padding:3px;margin:-3px;scrollbar-width:thin}
+.qm-t{position:relative;aspect-ratio:1;min-height:32px;border-radius:8px;border:1px solid var(--line);background:var(--card2);color:var(--ink);font:700 12px Inter,sans-serif;cursor:pointer;padding:0;transition:border-color .15s,background .15s}
+.qm-t:hover{border-color:var(--acc)}
+.qm-t.ans{background:color-mix(in srgb,var(--acc) 22%,var(--card2));border-color:color-mix(in srgb,var(--acc) 55%,var(--line))}
+.qm-t.ok{background:color-mix(in srgb,var(--good) 24%,var(--card2));border-color:var(--good)}
+.qm-t.no{background:color-mix(in srgb,var(--bad) 22%,var(--card2));border-color:var(--bad)}
+.qm-t.cur{outline:2px solid var(--acc);outline-offset:1px;border-color:var(--acc)}
+.qm-t.fl::after{content:"";position:absolute;top:3px;right:3px;width:7px;height:7px;border-radius:50%;background:var(--amb);box-shadow:0 0 0 1.5px var(--card)}
+.qm-next{width:100%;margin-top:10px}
+.qm-leg{display:flex;flex-wrap:wrap;gap:6px 10px;margin-top:10px;font-size:11px;color:var(--mut)}
+.qm-leg span{display:inline-flex;align-items:center;gap:4px}
+.qm-leg i{position:relative;width:11px;height:11px;border-radius:3px;border:1px solid var(--line);background:var(--card2)}
+.qm-leg i.cur{outline:1.5px solid var(--acc);border-color:var(--acc)}
+.qm-leg i.ans{background:color-mix(in srgb,var(--acc) 22%,var(--card2));border-color:var(--acc)}
+.qm-leg i.ok{background:color-mix(in srgb,var(--good) 24%,var(--card2));border-color:var(--good)}
+.qm-leg i.no{background:color-mix(in srgb,var(--bad) 22%,var(--card2));border-color:var(--bad)}
+.qm-leg i.fl{border:0;background:none}.qm-leg i.fl::after{content:"";position:absolute;inset:2px;border-radius:50%;background:var(--amb)}
+.qwrap{scroll-margin-top:8px}
+.qlist{margin-top:0}
+@media(max-width:900px){
+  .qlayout{grid-template-columns:minmax(0,1fr);gap:12px}
+  .qmap{position:relative;top:0;order:-1;padding:0;overflow:hidden}
+  .qm-toggle{display:flex;width:100%;align-items:center;gap:10px;min-height:46px;padding:0 14px;background:none;border:0;color:var(--ink);font:600 14px Inter,sans-serif;cursor:pointer;text-align:left}
+  .qm-toggle span{color:var(--mut);font-size:13px;margin-left:auto}
+  .qm-toggle i{font-style:normal;color:var(--mut);transition:transform .2s}
+  .qmap.open .qm-toggle i{transform:rotate(180deg)}
+  .qm-body{display:none;padding:0 14px 14px}
+  .qmap.open .qm-body{display:block}
+  .qm-head{display:none}
+  .qm-grid{grid-template-columns:repeat(auto-fill,minmax(40px,1fr));max-height:220px}
+  .qwrap{scroll-margin-top:0}
+}
+/* keep long ZOOM labels inside their gutter on narrow screens */
+#v-zoom-labels .lab{max-width:48%;overflow:hidden;text-overflow:ellipsis}

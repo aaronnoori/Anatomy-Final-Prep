@@ -74,18 +74,80 @@
     renderRun0();
     if (S.run && S.run.kind === "practice") { if (S.view === "list") mountMini(S.hintOpen); else { const it = S.run.list[S.run.i]; mountMini(it && it.id); } }
   }
+  /* ---------- Question Map (sticky right column; collapsible on narrow screens) ---------- */
+  const layout = (main) => `<div class="qlayout"><div class="qmain">${main}</div><aside class="qmap${S.mapOpen ? " open" : ""}" id="qmap" aria-label="Question map"></aside></div>`;
+  function tileState(r, x) {
+    const q = byId[x.id];
+    if (r.kind === "mock" && !r.submitted) return x.pick !== null ? "ans" : "";
+    if (x.pick === null) return "";
+    return x.order[x.pick] === q.ans ? "ok" : "no";
+  }
+  const curIdx = (r) => (r.kind === "practice" && S.view === "list" ? r.cur || 0 : r.i);
+  function renderMap() {
+    const r = S.run, el = $("qmap"); if (!r || !el) return;
+    const g = el.querySelector(".qm-grid"), keep = g ? g.scrollTop : 0;
+    const st = r.list.map((x) => tileState(r, x)), fl = r.list.map((x) => !!(S.stats[x.id] && S.stats[x.id].flag));
+    const ans = st.filter((x) => x).length, ok = st.filter((x) => x === "ok").length, nf = fl.filter(Boolean).length;
+    const f = S.mapF || "all", cur = curIdx(r), mockLive = r.kind === "mock" && !r.submitted;
+    const show = (i) => f === "all" || (f === "todo" && !st[i]) || (f === "miss" && st[i] === "no") || (f === "flag" && fl[i]);
+    const tiles = r.list.map((x, i) => show(i) ? `<button class="qm-t ${st[i]}${i === cur ? " cur" : ""}${fl[i] ? " fl" : ""}" data-qgo="${i}" aria-label="Question ${i + 1}${st[i] === "ok" ? ", correct" : st[i] === "no" ? ", incorrect" : st[i] === "ans" ? ", answered" : ", unanswered"}${fl[i] ? ", flagged" : ""}">${i + 1}</button>` : "").join("");
+    const fbtn = (k, t) => `<button class="${f === k ? "on" : ""}" data-qmf="${k}">${t}</button>`;
+    el.innerHTML = `<button class="qm-toggle" data-qmtoggle="1" aria-expanded="${!!S.mapOpen}"><b>Question map</b><span>${ans}/${r.list.length} answered${mockLive ? "" : ` · ${ok} correct`}</span><i aria-hidden="true">▾</i></button>
+      <div class="qm-body">
+        <div class="qm-head"><b>Question map</b></div>
+        <div class="qm-stats"><div><b>${ans}<small>/${r.list.length}</small></b><span>Answered</span></div><div><b class="${mockLive ? "" : "good"}">${mockLive ? "—" : ok}</b><span>Correct</span></div><div><b class="amb">${nf}</b><span>Flagged</span></div></div>
+        <div class="qm-filt" role="group" aria-label="Show">${fbtn("all", "All")}${fbtn("todo", "Open")}${mockLive ? "" : fbtn("miss", "Missed")}${fbtn("flag", "★")}</div>
+        <div class="qm-grid">${tiles || `<p class="muted sm">None here yet.</p>`}</div>
+        <button class="btn sm qm-next" data-qnext="1" ${ans === r.list.length ? "disabled" : ""}>Next unanswered →</button>
+        <div class="qm-leg"><span><i class="cur"></i>Current</span>${mockLive ? `<span><i class="ans"></i>Answered</span>` : `<span><i class="ok"></i>Correct</span><span><i class="no"></i>Incorrect</span>`}<span><i></i>Open</span><span><i class="fl"></i>Flagged</span></div>
+      </div>`;
+    const ng = el.querySelector(".qm-grid"); if (ng) { ng.scrollTop = keep; reveal(ng.querySelector(".qm-t.cur")); }
+  }
+  function reveal(t) { // keep the current tile in view inside the map's own scroll area
+    if (!t) return; const g = t.parentElement, top = t.offsetTop - g.offsetTop, h = t.offsetHeight;
+    if (top < g.scrollTop) g.scrollTop = top - 4; else if (top + h > g.scrollTop + g.clientHeight) g.scrollTop = top + h - g.clientHeight + 4;
+  }
+  function markCur(i) { // cheap current-tile update while scrolling the list
+    const r = S.run; if (!r) return; r.cur = i;
+    document.querySelectorAll("#qmap .qm-t").forEach((t) => t.classList.toggle("cur", +t.dataset.qgo === i));
+    reveal(document.querySelector("#qmap .qm-t.cur"));
+  }
+  let listObs = null, lockUntil = 0;
+  function watchList() {
+    if (listObs) listObs.disconnect(); if (!("IntersectionObserver" in window)) return;
+    const vis = new Set();
+    listObs = new IntersectionObserver((ents) => { ents.forEach((e) => (e.isIntersecting ? vis.add(+e.target.dataset.qi) : vis.delete(+e.target.dataset.qi))); if (vis.size && Date.now() > lockUntil) markCur(Math.min(...vis)); }, { rootMargin: "-38% 0px -60% 0px" });
+    document.querySelectorAll(".qwrap").forEach((w) => listObs.observe(w));
+  }
+  function goTo(j) {
+    const r = S.run; if (!r || j < 0 || j >= r.list.length) return;
+    if (r.kind === "practice" && S.view === "list") {
+      if (j >= r.shown) { r.shown = Math.ceil((j + 1) / 20) * 20; renderRun(); }
+      const w = document.querySelector(`.qwrap[data-qi="${j}"]`); markCur(j); lockUntil = Date.now() + 1200;
+      if (w) w.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+      return;
+    }
+    r.i = j; renderRun();
+    if (window.innerWidth <= 900) { const m = document.querySelector(".qmain"); m && m.scrollIntoView({ block: "start" }); }
+  }
+  function nextOpen() {
+    const r = S.run; const n = r.list.length, c = curIdx(r);
+    for (let k = 1; k <= n; k++) { const j = (c + k) % n; if (r.list[j].pick === null) return goTo(j); }
+  }
   const progText = (r) => `${r.review ? "Review" : "Practice"} · ${r.ok}/${r.n} correct`;
   function renderList() {
     const r = S.run; const root = $("quiz-run"); const left = r.list.length - r.shown;
-    root.innerHTML = `<div class="row between wrap gap"><span class="muted" id="q-prog">${progText(r)} · ${r.list.length} questions</span>${r.review ? `<button class="btn sm ghost" id="q-quit">End review</button>` : `<button class="btn sm ghost" id="q-shuffle">↻ Reshuffle</button>`}</div>
+    root.innerHTML = layout(`<div class="row between wrap gap"><span class="muted" id="q-prog">${progText(r)} · ${r.list.length} questions</span>${r.review ? `<button class="btn sm ghost" id="q-quit">End review</button>` : `<button class="btn sm ghost" id="q-shuffle">↻ Reshuffle</button>`}</div>
       <div class="qlist">${r.list.slice(0, r.shown).map((it, i) => `<div class="qwrap" data-qi="${i}">${qBlock(it, i, r.list.length, it.pick !== null)}</div>`).join("")}</div>
-      ${left > 0 ? `<div class="qnav"><button class="btn" id="q-more">Show ${Math.min(20, left)} more · ${left} left</button></div>` : ""}`;
+      ${left > 0 ? `<div class="qnav"><button class="btn" id="q-more">Show ${Math.min(20, left)} more · ${left} left</button></div>` : ""}`);
+    renderMap(); watchList();
   }
   function renderCard(i) { // re-render one list card in place so the page doesn't jump
     const r = S.run, w = document.querySelector(`.qwrap[data-qi="${i}"]`); if (!w) return renderRun();
     w.innerHTML = qBlock(r.list[i], i, r.list.length, r.list[i].pick !== null);
     const pg = $("q-prog"); if (pg) pg.textContent = `${progText(r)} · ${r.list.length} questions`;
     if (S.hintOpen === r.list[i].id) mountMini(S.hintOpen);
+    renderMap();
   }
   function renderRun0() {
     const r = S.run; const root = $("quiz-run");
@@ -93,9 +155,10 @@
       if (S.view === "list") return renderList();
       if (r.i >= r.list.length) return practiceDone();
       const item = r.list[r.i]; const rev = item.pick !== null;
-      root.innerHTML = `<div class="row between wrap gap"><span class="muted">${progText(r)}</span>${r.review ? `<button class="btn sm ghost" id="q-quit">End review</button>` : `<button class="btn sm ghost" id="q-shuffle">↻ Reshuffle</button>`}</div>
+      root.innerHTML = layout(`<div class="row between wrap gap"><span class="muted">${progText(r)}</span>${r.review ? `<button class="btn sm ghost" id="q-quit">End review</button>` : `<button class="btn sm ghost" id="q-shuffle">↻ Reshuffle</button>`}</div>
         ${qBlock(item, r.i, r.list.length, rev)}
-        <div class="qnav"><span class="muted sm">Keys: A–E to answer · Enter for next</span>${rev ? `<button class="btn primary" id="q-next">${r.i === r.list.length - 1 ? "Finish" : "Next question →"}</button>` : ""}</div>`;
+        <div class="qnav"><span class="muted sm">Keys: A–E to answer · Enter for next</span>${rev ? `<button class="btn primary" id="q-next">${r.i === r.list.length - 1 ? "Finish" : "Next question →"}</button>` : ""}</div>`);
+      renderMap();
     } else mockRender();
   }
   function practiceDone() {
@@ -131,16 +194,11 @@
     const r = S.run; const root = $("quiz-run"); const item = r.list[r.i];
     const answered = r.list.filter((x) => x.pick !== null).length;
     if (r.submitted && r.i === -1) return mockResults();
-    const dots = r.list.map((x, k) => {
-      let c = ""; if (r.submitted) c = x.pick !== null && x.order[x.pick] === byId[x.id].ans ? "ok" : "no"; else if (x.pick !== null) c = "ans";
-      if (k === r.i) c += " cur"; if (S.stats[x.id] && S.stats[x.id].flag) c += " fl";
-      return `<button class="${c}" data-go="${k}">${k + 1}</button>`;
-    }).join("");
-    root.innerHTML = `<div class="card"><div class="row between wrap gap"><b>${r.submitted ? "Mock Final · review" : "Mock Final · " + answered + "/30 answered"}</b>
-        <div class="row gap">${r.submitted ? `<button class="btn sm" id="m-results">Back to results</button>` : r.confirm ? `<span class="bad sm">${30 - answered} unanswered.</span><button class="btn sm primary" id="m-submit2">Yes, submit</button><button class="btn sm ghost" id="m-cancel">Keep going</button>` : `<button class="btn sm primary" id="m-submit">Submit exam</button>`}<button class="btn sm ghost" id="q-quit">Exit</button></div></div>
-        <div class="qdots mt">${dots}</div></div>
+    root.innerHTML = layout(`<div class="card"><div class="row between wrap gap"><b>${r.submitted ? "Mock Final · review" : "Mock Final · " + answered + "/30 answered"}</b>
+        <div class="row gap">${r.submitted ? `<button class="btn sm" id="m-results">Back to results</button>` : r.confirm ? `<span class="bad sm">${30 - answered} unanswered.</span><button class="btn sm primary" id="m-submit2">Yes, submit</button><button class="btn sm ghost" id="m-cancel">Keep going</button>` : `<button class="btn sm primary" id="m-submit">Submit exam</button>`}<button class="btn sm ghost" id="q-quit">Exit</button></div></div></div>
       ${qBlock(item, r.i, 30, r.submitted)}
-      <div class="qnav"><button class="btn" id="m-prev" ${r.i === 0 ? "disabled" : ""}>← Previous</button><button class="btn primary" id="m-nextq" ${r.i === 29 ? "disabled" : ""}>Next →</button></div>`;
+      <div class="qnav"><button class="btn" id="m-prev" ${r.i === 0 ? "disabled" : ""}>← Previous</button><button class="btn primary" id="m-nextq" ${r.i === 29 ? "disabled" : ""}>Next →</button></div>`);
+    renderMap();
   }
   function submitMock() {
     const r = S.run; r.submitted = true; r.i = -1;
@@ -177,13 +235,17 @@
     $("m-start").addEventListener("click", startMock);
     $("quiz-run").addEventListener("click", (e) => {
       const b = e.target.closest("button"); if (!b) return; const r = S.run;
+      if (b.dataset.qmtoggle) { S.mapOpen = !S.mapOpen; const m = $("qmap"); m.classList.toggle("open", S.mapOpen); b.setAttribute("aria-expanded", S.mapOpen); return; }
+      if (b.dataset.qmf) { S.mapF = b.dataset.qmf; renderMap(); return; }
+      if (b.dataset.qgo !== undefined) { goTo(+b.dataset.qgo); return; }
+      if (b.dataset.qnext) { nextOpen(); return; }
       if (b.dataset.open3d) { M.Body3D.open(b.dataset.open3d, b.dataset.lens); return; }
       if (b.dataset.hint3d) {
         if (S.view === "list") { const prev = S.hintOpen; S.hintOpen = prev === b.dataset.hint3d ? null : b.dataset.hint3d; [prev, S.hintOpen].forEach((id) => { const i = id && r && r.list.findIndex((x) => x.id === id); if (typeof i === "number" && i >= 0) renderCard(i); }); }
         else { S.hintOpen = S.hintOpen ? null : b.dataset.hint3d; renderRun(); }
         return;
       }
-      if (b.dataset.flag) { const on = toggleFlag(b.dataset.flag); b.classList.toggle("on", on); b.textContent = on ? "★ Flagged" : "☆ Flag"; return; }
+      if (b.dataset.flag) { const on = toggleFlag(b.dataset.flag); b.classList.toggle("on", on); b.textContent = on ? "★ Flagged" : "☆ Flag"; renderMap(); return; }
       if (b.id === "q-quit" || b.id === "q-again") { S.run = null; $("quiz-run").innerHTML = ""; $("quiz-setup").hidden = false; refresh(); return; }
       if (b.id === "q-shuffle") { startPractice(); return; }
       if (b.id === "q-more") { r.shown += 20; renderRun(); return; }

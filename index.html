@@ -106,7 +106,7 @@
           <label class="switch"><input type="checkbox" id="lbl-toggle" checked><span></span>Labels</label>
         </div>
         <div class="row gap wrap snaps">
-          <button class="chip" data-zsnap="ant">Front</button><button class="chip" data-zsnap="post">Back</button><button class="chip" data-zsnap="ll">Left</button><button class="chip" data-zsnap="rl">Right</button><button class="chip" data-zsnap="sup">Top</button>
+          <button class="chip" data-zsnap="ant">Front</button><button class="chip" data-zsnap="post">Back</button><button class="chip" data-zsnap="ll">Left</button><button class="chip" data-zsnap="rl">Right</button><button class="chip" data-zsnap="sup">Top</button><button class="chip cut-chip" id="cut-btn" aria-pressed="false" hidden>✂ Cutaway</button>
         </div>
         <div class="row gap wrap snaps"><span class="muted sm">Relation lens:</span><span id="lens-btns" class="row gap wrap"></span></div>
         <div class="vp zoomvp" id="v-zoom"><div id="v-zoom-labels"></div><div class="zoom-ctl"><button class="zbtn" data-zoom="in" data-vp="zoom" aria-label="Zoom in"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15 15l5.5 5.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M7 10h6M10 7v6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button><button class="zbtn" data-zoom="out" data-vp="zoom" aria-label="Zoom out"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15 15l5.5 5.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M7 10h6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div><div class="toast" id="v-zoom-toast"></div><button class="btn sm jump" id="zoom-jump" hidden></button></div>
@@ -188,6 +188,7 @@
 <script src="js/questions.js"></script>
 <script src="js/anatomy.js"></script>
 <script src="js/silhouette.js"></script>
+<script src="js/textures.js"></script>
 <script src="js/organs.js"></script>
 <script src="js/links.js"></script>
 <script src="js/review.js"></script>

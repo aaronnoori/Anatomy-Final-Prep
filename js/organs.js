@@ -8,8 +8,10 @@
   // deterministic pseudo-random
   let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
+  // level of detail: the full-body viewport builds lighter meshes; ZOOM gets the full sculpt
+  const LOD = { k: 1 }; const lod = (n, min = 6) => Math.max(min, Math.round(n * LOD.k));
   function deformSphere(wseg, hseg, fn, colorFn) {
-    const geo = new THREE.SphereGeometry(1, wseg, hseg);
+    const geo = new THREE.SphereGeometry(1, lod(wseg, 12), lod(hseg, 8));
     const p = geo.attributes.position, d = V(0, 0, 0), out = V(0, 0, 0);
     const cols = colorFn ? new Float32Array(p.count * 3) : null;
     for (let i = 0; i < p.count; i++) {
@@ -24,6 +26,7 @@
   }
   function tube(pts, r0, r1, segs = 24, radial = 10) {
     const curve = new THREE.CatmullRomCurve3(pts.map((a) => (a.isVector3 ? a : V(...a))));
+    segs = lod(segs, 6); radial = lod(radial, 5);
     const geo = new THREE.TubeGeometry(curve, segs, 1, radial, false);
     const pos = geo.attributes.position, tmp = V(0, 0, 0);
     for (let i = 0; i <= segs; i++) {
@@ -36,54 +39,219 @@
   function merge(geos) {
     // minimal merge (positions + normals + optional colors), non-indexed
     let n = 0; const parts = geos.map((g) => { const ng = g.index ? g.toNonIndexed() : g; n += ng.attributes.position.count; return ng; });
-    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3); const hasC = parts.some((g) => g.attributes.color); const col = hasC ? new Float32Array(n * 3).fill(1) : null;
+    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2); const hasC = parts.some((g) => g.attributes.color); const col = hasC ? new Float32Array(n * 3).fill(1) : null;
     let o = 0;
-    parts.forEach((g) => { pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); if (col && g.attributes.color) col.set(g.attributes.color.array, o * 3); o += g.attributes.position.count; });
+    parts.forEach((g) => { pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); if (g.attributes.uv) uv.set(g.attributes.uv.array, o * 2); if (col && g.attributes.color) col.set(g.attributes.color.array, o * 3); o += g.attributes.position.count; });
     const out = new THREE.BufferGeometry();
-    out.setAttribute("position", new THREE.BufferAttribute(pos, 3)); out.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
+    out.setAttribute("position", new THREE.BufferAttribute(pos, 3)); out.setAttribute("normal", new THREE.BufferAttribute(nor, 3)); out.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
     if (col) out.setAttribute("color", new THREE.BufferAttribute(col, 3));
     return out;
   }
 
   /* ================= HEART ================= */
+  // Heart frame: HA = base → apex (apex points inferior, anterior, to the LEFT), HF = anterior, HS = toward the right/inferior (acute) margin
   const HC = V(0.16, 11.86, 0.34), HR = 0.5;
-  const HA = V(0.62, -0.62, 0.45).normalize();            // base → apex
-  const HF = V(0, 0, 1).sub(HA.clone().multiplyScalar(HA.z)).normalize(); // anterior, ⟂ axis
-  const HS = V().crossVectors(HA, HF).normalize();         // side axis
-  function heartLocal(d, out) {
-    // d = unit dir in the heart frame (a along axis, f front, s side)
-    const a = d.dot(HA), f = d.dot(HF), s = d.dot(HS);
-    let ra = a > 0 ? a * 1.42 : a * 0.92;                   // elongate toward apex
-    const taper = a > 0 ? 1 - 0.55 * Math.pow(a, 1.6) : 1 + 0.06 * a;
-    let rf = f * taper * (f > 0 ? 0.88 : 1.0), rs = s * taper * 1.08;
-    // anterior interventricular sulcus: groove in the front running base → apex, left of centre
-    const gl = s - 0.12 + 0.25 * a;
-    const groove = f > 0.1 && a > -0.5 ? 0.075 * g2(gl, 0.09) : 0;
-    // coronary (AV) groove around the base
-    const cg = 0.05 * g2(a + 0.32, 0.07);
-    const k = 1 - groove - cg;
-    out.copy(HA).multiplyScalar(ra * k).addScaledVector(HF, rf * k).addScaledVector(HS, rs * k).multiplyScalar(HR).add(HC);
-    return out;
+  const HA = V(0.62, -0.62, 0.45).normalize();
+  const HF = V(0, 0, 1).sub(HA.clone().multiplyScalar(HA.z)).normalize();
+  const HS = V().crossVectors(HA, HF).normalize();
+  const sAIV = (a) => -0.2 + 0.12 * (a + 0.35);   // anterior interventricular groove (s position along the long axis; RV forms most of the front)
+  const sPIV = (a) => -0.02 + 0.06 * (a + 0.35);  // posterior interventricular groove
+  const A_CS = -0.36;                              // coronary (atrioventricular) sulcus
+  function heartShape(a, f, s) {
+    // returns [ra, rf, rs, grooveDepth, fat] for a unit direction (a, f, s) in the heart frame
+    let ra = a > 0 ? a * 1.36 : a * 0.84;                                  // long apex, flatter base
+    const taper = a > 0 ? 1 - 0.6 * Math.pow(a, 1.45) : 1 - 0.1 * a * a;
+    let rf = f * taper * (f > 0 ? 0.8 : 1.0);                                // flat sternocostal surface, full diaphragmatic surface
+    let rs = s * taper * (s < 0 ? 1.06 : 0.96);                              // rounder LV (left), slimmer RV
+    rs -= 0.16 * Math.max(0, a) * Math.max(0, a);                            // apex leans to the LV side
+    // right atrium bulges to form the right border; left atrium fills the posterior base
+    const raB = 0.1 * g2(a + 0.62, 0.3) * g2(s - 0.78, 0.35) * (f > -0.3 ? 1 : 0.5);
+    const laB = 0.06 * g2(a + 0.75, 0.3) * g2(f + 0.6, 0.4);
+    // grooves (sulci) carry the coronary vessels and epicardial fat
+    const cs = g2(a - A_CS, 0.065);
+    const aiv = f > 0.05 && a > A_CS ? g2(s - sAIV(a), 0.07) * sstep(A_CS, A_CS + 0.1, a) * (1 - 0.6 * sstep(0.85, 1, a)) : 0;
+    const piv = f < -0.05 && a > A_CS ? g2(s - sPIV(a), 0.07) * sstep(A_CS, A_CS + 0.1, a) * (1 - 0.6 * sstep(0.85, 1, a)) : 0;
+    const depth = 0.065 * cs + 0.06 * aiv + 0.05 * piv;
+    return [ra, rf, rs, depth, Math.min(1, cs * 1.2 + aiv + piv), 1 + raB + laB];
   }
-  function heartPoint(a, f, s, lift = 1.02) {
-    const d = HA.clone().multiplyScalar(a).addScaledVector(HF, f).addScaledVector(HS, s).normalize();
-    const p = heartLocal(d, V()); return p.sub(HC).multiplyScalar(lift).add(HC);
+  function heartLocal(d, out) {
+    const a = d.dot(HA), f = d.dot(HF), s = d.dot(HS);
+    const [ra, rf, rs, dep, , bulge] = heartShape(a, f, s), k = (1 - dep) * bulge;
+    return out.copy(HA).multiplyScalar(ra * k).addScaledVector(HF, rf * k).addScaledVector(HS, rs * k).multiplyScalar(HR).add(HC);
+  }
+  const hdir = (a, f, s) => HA.clone().multiplyScalar(a).addScaledVector(HF, f).addScaledVector(HS, s).normalize();
+  function heartPoint(a, f, s, lift = 1.0) { const p = heartLocal(hdir(a, f, s), V()); return p.sub(HC).multiplyScalar(lift).add(HC); }
+  const heartIn = (a, f, s, k = 0.62) => heartPoint(a, f, s, k); // point inside the myocardium (vessel roots start here: no visible seam)
+  // a groove path on the surface: s(a) along the front (f>0) or back (f<0)
+  function groovePath(a0, a1, sFn, front, n = 16, lift = 1.0) {
+    const pts = []; for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * (i / n), s = sFn(a), f = (front ? 1 : -1) * Math.sqrt(Math.max(0.02, 1 - a * a - s * s)); pts.push(heartPoint(a, f, s, lift)); }
+    return pts;
+  }
+  // coronary sulcus ring: theta 0 = anterior, +π/2 = right margin, ±π = posterior (crux), −π/2 = left
+  function ringPath(t0, t1, aOff = 0, n = 18, lift = 1.0) {
+    const pts = []; const ca = Math.sqrt(1 - A_CS * A_CS);
+    for (let i = 0; i <= n; i++) { const t = t0 + (t1 - t0) * (i / n); pts.push(heartPoint(A_CS + aOff, ca * Math.cos(t), ca * Math.sin(t), lift)); }
+    return pts;
+  }
+  const paint = (g, c) => { const n = g.attributes.position.count, arr = new Float32Array(n * 3); for (let i = 0; i < n; i++) arr.set(c, i * 3); g.setAttribute("color", new THREE.BufferAttribute(arr, 3)); return g; };
+  const lin = (c) => c.map((v) => Math.pow(v, 2.2)); // vertex colours are linear: author them in sRGB
+  const MYO = lin([0.74, 0.17, 0.2]), ATR = lin([0.6, 0.14, 0.22]), FAT = lin([0.93, 0.78, 0.4]);
+  function auricle(a, f, s, size, rot) { // scalloped ear-like flap lying on the surface
+    const base = heartPoint(a, f, s, 0.98), nrm = base.clone().sub(HC).normalize();
+    const geo = deformSphere(28, 16, (d, o) => {
+      const ang = Math.atan2(d.z, d.x), cren = 1 + 0.16 * Math.sin(ang * 7) * (1 - Math.abs(d.y));
+      o.set(d.x * size * 1.25 * cren, d.y * size * 0.42, d.z * size * 0.85 * cren);
+    }, (d) => ATR);
+    const q = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), nrm); const m = new THREE.Matrix4().makeRotationFromQuaternion(q).multiply(new THREE.Matrix4().makeRotationY(rot));
+    geo.applyMatrix4(m); geo.translate(base.x, base.y, base.z); return geo;
   }
   function heart() {
-    const body = deformSphere(64, 48, heartLocal);
-    // auricles: right (anterior-superior on RA) and left (left upper border beside pulmonary trunk)
-    const aur = (c, sx, sy, sz, rz) => { const g = new THREE.SphereGeometry(1, 20, 14); g.scale(sx, sy, sz); g.rotateZ(rz); g.translate(...c); return g; };
-    return merge([body, aur([-0.3, 12.22, 0.5], 0.17, 0.1, 0.11, 0.5), aur([0.45, 12.2, 0.47], 0.15, 0.085, 0.1, -0.5)]);
+    const body = deformSphere(80, 60, heartLocal, (d) => {
+      const a = d.dot(HA), f = d.dot(HF), s = d.dot(HS), [, , , , fat] = heartShape(a, f, s);
+      const base = a < A_CS ? ATR : MYO, k = Math.min(1, Math.pow(fat, 2) * 0.4);
+      return [base[0] + (FAT[0] - base[0]) * k, base[1] + (FAT[1] - base[1]) * k, base[2] + (FAT[2] - base[2]) * k];
+    });
+    return merge([body, auricle(-0.55, 0.72, 0.42, 0.15, 0.6), auricle(-0.42, 0.62, -0.62, 0.13, -0.5)]); // right auricle hugs the aortic root; left auricle beside the pulmonary trunk
   }
   function coronary() {
-    const geos = [];
-    const lad = []; for (let i = 0; i <= 12; i++) { const a = -0.45 + i * 0.12; lad.push(heartPoint(a, 0.98, 0.12 - 0.25 * a, 1.035)); }
-    geos.push(tube(lad, 0.028, 0.014, 40, 8));
-    const rca = []; for (let i = 0; i <= 12; i++) { const t = -0.2 + i * 0.12; rca.push(heartPoint(-0.32, Math.cos(t * 2.2), -Math.sin(t * 2.2), 1.04)); }
-    geos.push(tube(rca, 0.026, 0.016, 40, 8));
-    const lcx = []; for (let i = 0; i <= 10; i++) { const t = i * 0.12; lcx.push(heartPoint(-0.32, Math.cos(t * 2.0), Math.sin(t * 2.0), 1.04)); }
-    geos.push(tube(lcx, 0.024, 0.014, 32, 8));
-    return merge(geos);
+    const RED = lin([0.92, 0.12, 0.12]), BLUE = lin([0.22, 0.4, 0.92]), out = [];
+    const T = (pts, r0, r1, c) => out.push(paint(tube(pts, r0 * 1.35, r1 * 1.35, Math.max(12, pts.length * 3), 8), c));
+    // RIGHT coronary artery: aortic root → right AV groove → crux → posterior interventricular (descending) branch
+    T([heartIn(-0.5, 0.35, 0.12, 0.92), ...ringPath(0.35, Math.PI, 0, 18, 1.005)], 0.026, 0.02, RED);
+    T(groovePath(A_CS + 0.02, 0.8, sPIV, false, 14, 1.005), 0.019, 0.011, RED);
+    T([heartPoint(A_CS + 0.03, 0.55, 0.82, 1.005), heartPoint(-0.05, 0.45, 0.88, 1.005), heartPoint(0.3, 0.3, 0.9, 1.005)], 0.014, 0.009, RED); // marginal branch
+    // LEFT coronary artery: short trunk → anterior interventricular (LAD) to the apex + circumflex in the left AV groove
+    T([heartIn(-0.48, 0.3, -0.2, 0.92), heartPoint(A_CS - 0.02, 0.8, -0.32, 1.0)], 0.028, 0.025, RED);
+    T(groovePath(A_CS + 0.01, 0.97, sAIV, true, 18, 1.005), 0.022, 0.01, RED);
+    T(ringPath(-0.45, -2.5, 0, 14, 1.005), 0.021, 0.013, RED);
+    T([heartPoint(-0.05, 0.62, -0.62, 1.005), heartPoint(0.25, 0.55, -0.7, 1.005), heartPoint(0.5, 0.45, -0.6, 1.005)], 0.013, 0.008, RED); // diagonal branch
+    // CARDIAC VEINS (blue) run with the arteries: great (with LAD → AV groove), middle (with PDA), small (with RCA) → coronary sinus → RA
+    T(groovePath(0.9, A_CS + 0.04, (a) => sAIV(a) + 0.07, true, 16, 1.008), 0.011, 0.018, BLUE);
+    T(ringPath(-0.55, -2.75, 0.05, 14, 1.008), 0.018, 0.026, BLUE);
+    T(ringPath(-2.75, -3.6, 0.05, 6, 1.01), 0.034, 0.036, BLUE); // coronary sinus in the posterior AV groove
+    T(groovePath(0.75, A_CS + 0.05, (a) => sPIV(a) - 0.07, false, 12, 1.008), 0.01, 0.016, BLUE);
+    T(ringPath(1.0, 2.5, 0.06, 10, 1.008), 0.009, 0.012, BLUE);
+    return merge(out);
+  }
+  // surface highlight patch (exam-clue regions): RA = right border, LV = left border & apex
+  function heartPatch(which) {
+    const [a0, a1, t0, t1] = which === "ra" ? [-0.88, -0.3, 0.55, 2.55] : [-0.2, 0.99, -2.7, -0.35];
+    const NA = 24, NT = 32, pos = [], idx = [];
+    for (let i = 0; i <= NA; i++) for (let j = 0; j <= NT; j++) {
+      const a = a0 + (a1 - a0) * (i / NA), t = t0 + (t1 - t0) * (j / NT), r = Math.sqrt(Math.max(0, 1 - a * a));
+      const p = heartPoint(a, r * Math.cos(t), r * Math.sin(t), 1.018); pos.push(p.x, p.y, p.z);
+    }
+    for (let i = 0; i < NA; i++) for (let j = 0; j < NT; j++) { const k = i * (NT + 1) + j; idx.push(k, k + NT + 1, k + 1, k + 1, k + NT + 1, k + NT + 2); }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    // make sure normals point outward
+    const n0 = V().fromBufferAttribute(g.attributes.normal, 0), p0 = V().fromBufferAttribute(g.attributes.position, 0);
+    if (n0.dot(p0.clone().sub(HC)) < 0) { const ix = g.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; } g.computeVertexNormals(); }
+    return g;
+  }
+
+  // ---- great vessels: smooth centripetal Catmull–Rom tubes that start INSIDE the heart wall (no clipping or V-bends) ----
+  function ctube(pts, rf, segs = 64, radial = 14) {
+    const curve = new THREE.CatmullRomCurve3(pts.map((a) => (a.isVector3 ? a : V(...a))), false, "centripetal");
+    segs = lod(segs, 8); radial = lod(radial, 6);
+    const geo = new THREE.TubeGeometry(curve, segs, 1, radial, false), pos = geo.attributes.position, tmp = V();
+    for (let i = 0; i <= segs; i++) { const c = curve.getPointAt(i / segs), rr = rf(i / segs); for (let j = 0; j <= radial; j++) { const k = i * (radial + 1) + j; tmp.fromBufferAttribute(pos, k).sub(c).multiplyScalar(rr).add(c); pos.setXYZ(k, tmp.x, tmp.y, tmp.z); } }
+    geo.computeVertexNormals(); geo.userData.curve = curve; return geo;
+  }
+  const AO_PTS = () => [heartIn(-0.55, 0.15, 0.08, 0.45), heartIn(-0.7, 0.3, 0.1, 0.95), V(0.0, 12.55, 0.32), V(0.06, 12.86, 0.22), V(0.2, 12.99, 0.02), V(0.26, 12.84, -0.24), V(0.22, 12.4, -0.4), V(0.16, 11.7, -0.4), V(0.12, 11.0, -0.32), V(0.1, 10.2, -0.15), V(0.1, 9.35, -0.12)];
+  function aorta() {
+    const pts = AO_PTS();
+    const main = ctube(pts, (t) => (t < 0.06 ? 0.122 : 0.112 - 0.035 * sstep(0.06, 1, t)) * (1 + 0.1 * g2(t - 0.08, 0.03)), 140, 16); // aortic bulb at the root
+    const c = main.userData.curve, br = [];
+    // three arch branches leave the convexity of the arch (drawn, labelled together; not tested by name)
+    [[0.27, [-0.22, 13.55, 0.22], 0.05], [0.31, [0.12, 13.62, 0.14], 0.04], [0.35, [0.45, 13.5, -0.05], 0.04]].forEach(([t, end, r]) => {
+      const o = c.getPointAt(t), up = V(0, 1, 0), start = o.clone().addScaledVector(up, -0.04);
+      const mid = o.clone().addScaledVector(up, 0.22).lerp(V(...end), 0.25);
+      br.push(ctube([start, o.clone().addScaledVector(up, 0.08), mid, V(...end)], (u) => r * (1 + 0.35 * (1 - sstep(0, 0.3, u))), 24, 10));
+    });
+    return merge([main, ...br]);
+  }
+  function pulmtrunk() {
+    const root = heartIn(-0.3, 0.75, -0.22, 0.7), B = V(0.13, 12.6, 0.18);
+    const trunk = ctube([root, heartPoint(-0.42, 0.82, -0.3, 1.05), V(0.14, 12.42, 0.42), B, V(0.38, 12.66, 0.08), V(0.62, 12.62, -0.02)], (t) => (t < 0.55 ? 0.094 : 0.07) - 0.005 * t, 80, 14); // trunk continues as the LEFT pulmonary artery
+    const rpa = ctube([B.clone().add(V(0.03, 0, 0.02)), V(-0.04, 12.6, 0.08), V(-0.25, 12.56, 0.02), V(-0.46, 12.5, 0.0)], (t) => 0.07 - 0.008 * t, 40, 12); // RPA passes behind the ascending aorta and SVC
+    return merge([trunk, rpa]);
+  }
+  function svc() { return ctube([V(-0.3, 13.1, 0.18), V(-0.29, 12.7, 0.23), V(-0.27, 12.35, 0.28), heartIn(-0.78, 0.2, 0.55, 0.75)], () => 0.09, 40, 14); }
+  function ivc() { return ctube([V(-0.2, 9.35, -0.15), V(-0.2, 10.5, -0.15), V(-0.18, 11.15, 0.02), heartPoint(-0.45, -0.25, 0.86, 0.98), heartIn(-0.55, -0.1, 0.7, 0.7)], (t) => 0.1 + 0.008 * sstep(0.7, 1, t), 70, 14); }
+  function pulmveins() { // 4 pulmonary veins into the LEFT atrium (posterior base)
+    const out = [];
+    [[-1, 0.1], [-1, -0.18], [1, 0.12], [1, -0.16]].forEach(([side, dy]) => {
+      const hil = V(side < 0 ? -0.5 : 0.62, 12.12 + dy, -0.04), la = heartIn(-0.82, -0.5, side < 0 ? 0.15 : -0.35, 0.72);
+      out.push(ctube([hil, hil.clone().lerp(la, 0.5).add(V(0, 0, -0.05)), la], (t) => 0.045 + 0.008 * t, 20, 10));
+    });
+    return merge(out);
+  }
+
+  /* ---- Heart cutaway: 4-chamber section in the plane through HC with normal HF (anterior wall removed) ---- */
+  const sec = (u, v) => HC.clone().addScaledVector(HA, u * HR).addScaledVector(HS, v * HR); // u along base→apex, v toward the right margin
+  function sectionOutline(n = 96) {
+    const pts = []; for (let i = 0; i < n; i++) { const t = (i / n) * Math.PI * 2, d = HA.clone().multiplyScalar(Math.cos(t)).addScaledVector(HS, Math.sin(t)).normalize(); pts.push(heartLocal(d, V())); }
+    return pts;
+  }
+  const toUV = (p) => { const q = p.clone().sub(HC); return [q.dot(HA) / HR, q.dot(HS) / HR]; };
+  // chamber cavities (u, v, ru, rv): LV long & narrow with a thick wall, RV a thinner crescent to the right, atria at the base
+  const CH = { lv: [0.38, -0.42, 0.62, 0.29], rv: [0.25, 0.45, 0.5, 0.35], la: [-0.56, -0.4, 0.25, 0.29], ra: [-0.55, 0.42, 0.24, 0.32] };
+  const ell = (c, n = 40) => { const out = []; for (let i = 0; i < n; i++) { const t = (i / n) * Math.PI * 2; out.push([c[0] + c[2] * Math.cos(t), c[1] + c[3] * Math.sin(t)]); } return out; };
+  function placeFlat(geo, depthOff = 0) { // geometry built in (x = u, y = v, z = toward anterior) → world
+    const m = new THREE.Matrix4().makeBasis(HA.clone().multiplyScalar(HR), HS.clone().multiplyScalar(HR), HF.clone().multiplyScalar(HR));
+    geo.applyMatrix4(m); const o = HC.clone().addScaledVector(HF, depthOff); geo.translate(o.x, o.y, o.z);
+    // the (HA, HS, HF) basis is left-handed (a mirror), so restore triangle winding or front/back faces swap
+    if (geo.index) { const ix = geo.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; } geo.index.needsUpdate = true; }
+    else { Object.values(geo.attributes).forEach((at) => { const a = at.array, n = at.itemSize; for (let i = 0; i < at.count; i += 3) for (let k = 0; k < n; k++) { const t = a[(i + 1) * n + k]; a[(i + 1) * n + k] = a[(i + 2) * n + k]; a[(i + 2) * n + k] = t; } at.needsUpdate = true; }); }
+    return geo;
+  }
+  function hiWall() { // cut surface of the myocardium with the 4 chamber holes
+    const sh = new THREE.Shape(sectionOutline().map((p) => { const [u, v] = toUV(p); return new THREE.Vector2(u * 0.985, v * 0.985); }));
+    Object.values(CH).forEach((c) => sh.holes.push(new THREE.Path(ell(c).map(([u, v]) => new THREE.Vector2(u, v)))));
+    // AV openings: gaps between atria and ventricles are bridged by the valves, so cut channels through the septal tissue there
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.12, bevelEnabled: false, curveSegments: 24 });
+    geo.translate(0, 0, -0.12); geo.computeVertexNormals();
+    return placeFlat(geo, 0.0);
+  }
+  function hiChamber(which) { // concave blood-red back of each chamber (rendered from inside)
+    const c = CH[which], g = new THREE.SphereGeometry(1, 28, 18);
+    g.scale(c[2], c[3], Math.max(c[2], c[3]) * 0.9); g.translate(c[0], c[1], -0.02); return placeFlat(g, 0);
+  }
+  function leaflet(u, v, dirU, w, len, curl) { // thin curved valve leaflet hanging into the ventricle
+    const g = new THREE.SphereGeometry(1, 14, 8, 0, Math.PI, 0, Math.PI / 2);
+    g.scale(w, len, curl); g.rotateZ(-Math.PI / 2 + dirU); g.translate(u, v, -0.05); return g;
+  }
+  function chord(p0, p1) { return tube([V(p0[0], p0[1], -0.05), V((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, -0.04), V(p1[0], p1[1], -0.05)], 0.008, 0.008, 6, 4); }
+  function hiValve(which) {
+    const out = [];
+    if (which === "tri") { // tricuspid: RA → RV (3 cusps), chordae to the RV papillary muscles
+      const u0 = -0.28, vs = [0.27, 0.45, 0.63];
+      vs.forEach((v, i) => out.push(leaflet(u0, v, 0.12 * (i - 1), 0.085, 0.2, 0.035)));
+      PAP.slice(2).forEach(([pu, pv]) => vs.forEach((v) => out.push(chord([u0 + 0.19, v], [pu - 0.08, pv]))));
+    } else { // mitral: LA → LV (2 cusps), chordae to the LV papillary muscles
+      const u0 = -0.27, vs = [-0.52, -0.3];
+      vs.forEach((v, i) => out.push(leaflet(u0, v, 0.15 * (i ? 1 : -1), 0.11, 0.22, 0.04)));
+      PAP.slice(0, 2).forEach(([pu, pv]) => vs.forEach((v) => out.push(chord([u0 + 0.21, v], [pu - 0.08, pv]))));
+    }
+    return placeFlat(merge(out), 0);
+  }
+  const PAP = [[0.62, -0.6], [0.66, -0.24], [0.5, 0.68], [0.42, 0.24]]; // LV ×2 (thick, near the walls), RV ×2
+  function hiPap() { // papillary muscles: cones rising from the ventricular walls toward the valves
+    const out = [];
+    PAP.forEach(([u, v]) => { const g = new THREE.ConeGeometry(0.055, 0.2, 12); g.rotateZ(Math.PI / 2); g.translate(u + 0.02, v, -0.06); out.push(g); });
+    return placeFlat(merge(out), 0);
+  }
+  function hiSemi() { // semilunar valves seen as 3-cusp rings at the roots of the aorta and the pulmonary trunk
+    const out = [];
+    const ring = (p, dir, r) => {
+      const parts = [new THREE.TorusGeometry(r, r * 0.12, 6, 24)];
+      for (let k = 0; k < 3; k++) { const c = new THREE.SphereGeometry(r * 0.55, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2); c.scale(1, 0.5, 1); c.rotateX(Math.PI / 2); const a = (k / 3) * Math.PI * 2; c.translate(Math.cos(a) * r * 0.45, Math.sin(a) * r * 0.45, 0); parts.push(c); }
+      const g = merge(parts); g.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), dir.clone().normalize()))); g.translate(p.x, p.y, p.z); out.push(g);
+    };
+    const ao = AO_PTS(), ac = new THREE.CatmullRomCurve3(ao, false, "centripetal");
+    ring(ac.getPointAt(0.035), ac.getTangentAt(0.035), 0.105);
+    const pr = heartIn(-0.3, 0.75, -0.22, 0.7), pt2 = heartPoint(-0.42, 0.82, -0.3, 1.05); ring(pr.clone().lerp(pt2, 0.75), pt2.clone().sub(pr), 0.085);
+    return merge(out);
   }
 
   /* ================= LUNGS (lobes, fissures, cardiac notch) ================= */
@@ -112,11 +280,24 @@
       if (!right && xm > 0.1 && z > 0.05 && y < 0.15) { const c = g2(y + 0.25, 0.35) * g2(z - 0.6, 0.45); x -= med * 0.42 * c; }
       if (right && xm > 0.2 && z > 0.1 && y < 0.1) x -= med * 0.1 * g2(y + 0.3, 0.4);
       // fissure grooves
-      let r = 1 - 0.13 * g2(oblique(d.y, d.z), 0.045);
-      if (right && oblique(d.y, d.z) > 0) r -= 0.13 * g2(d.y - 0.12, 0.04) * (d.z > -0.3 ? 1 : 0);
+      let r = 1 - 0.2 * g2(oblique(d.y, d.z), 0.05);
+      if (right && oblique(d.y, d.z) > 0) r -= 0.18 * g2(d.y - 0.12, 0.045) * (d.z > -0.3 ? 1 : 0);
       out.set(x * r * S.x, y * r * S.y, z * r * S.z).add(C);
     };
-    return deformSphere(72, 56, fn, (d) => shade[lobeOf(d.x, d.y, d.z)]);
+    // fissure lines traced on the costal surface so the lobes read clearly (oblique on both; horizontal on the right)
+    const line = (dirs) => { const pts = []; dirs.forEach((d) => { if (!d) return; const o = V(); fn(d, o); pts.push(o.sub(C).multiplyScalar(1.004).add(C)); }); return pts; };
+    const lat = (y, z) => { const r2 = 1 - y * y - z * z; return r2 > 0.02 ? V(-med * Math.sqrt(r2), y, z).normalize() : null; };
+    const FIS = [0.1, 0.16, 0.3].map((v) => Math.pow(v, 2.2)), fl = [];
+    const obl = []; for (let i = 0; i <= 40; i++) { const z = -0.95 + 1.9 * (i / 40); obl.push(lat(-0.05 - 0.62 * z, z)); }
+    fl.push(line(obl.filter(Boolean)));
+    if (right) { const hz = []; for (let i = 0; i <= 24; i++) { const z = -0.26 + 1.2 * (i / 24); hz.push(lat(0.12, z)); } fl.push(line(hz.filter(Boolean))); }
+    const lines = fl.filter((p) => p.length > 3).map((p) => { const g = tube(p, 0.016, 0.016, p.length * 2, 6); const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set(FIS, i * 3); g.setAttribute("color", new THREE.BufferAttribute(a, 3)); return g; });
+    const surf = deformSphere(84, 64, fn, (d) => {
+      const c = shade[lobeOf(d.x, d.y, d.z)], ob = oblique(d.y, d.z);
+      let crease = g2(ob, 0.05); if (right && ob > 0 && d.z > -0.3) crease = Math.max(crease, g2(d.y - 0.12, 0.045));
+      const k = 1 - 0.55 * crease; return [c[0] * k, c[1] * k, c[2] * k]; // darkened crease lines along the fissures
+    });
+    return merge([surf, ...lines]);
   }
 
   /* ================= BRONCHIAL TREE ================= */
@@ -135,7 +316,7 @@
       }
     };
     const RB = [-1.45, -0.2, 11.4, 13.5, -0.7, 0.6], LB = [0.35, 1.45, 11.4, 13.45, -0.7, 0.55];
-    const rm = V(-0.48, 12.55, 0.0), lm = V(0.55, 12.72, 0.0);
+    const rm = V(-0.36, 12.5, 0.0), lm = V(0.56, 12.7, 0.0);
     [[V(-0.3, 0.6, -0.05), 0.42], [V(-0.4, -0.25, 0.75), 0.38], [V(-0.35, -0.85, -0.3), 0.5]].forEach(([d, L]) => grow(rm, d.normalize(), L, 0.05, 2, RB));
     [[V(0.35, 0.55, 0.05), 0.42], [V(0.25, -0.35, 0.7), 0.34], [V(0.3, -0.85, -0.3), 0.5]].forEach(([d, L]) => grow(lm, d.normalize(), L, 0.048, 2, LB));
     return merge(geos);
@@ -144,17 +325,20 @@
 
   /* ================= PHASE 3b: ABDOMEN & PELVIS ================= */
   // tube with a radius function r(t, angle) -> sculpted hollow organs
-  function vtube(pts, rf, segs = 60, radial = 18) {
+  function vtube(pts, rf, segs = 60, radial = 18, colorFn) {
     const curve = new THREE.CatmullRomCurve3(pts.map((a) => (a.isVector3 ? a : V(...a))));
+    segs = lod(segs, 8); radial = lod(radial, 6);
     const geo = new THREE.TubeGeometry(curve, segs, 1, radial, false);
-    const pos = geo.attributes.position, tmp = V(0, 0, 0);
+    const pos = geo.attributes.position, tmp = V(0, 0, 0), cols = colorFn ? new Float32Array(pos.count * 3) : null;
     for (let i = 0; i <= segs; i++) {
       const t = i / segs, c = curve.getPointAt(t);
       for (let j = 0; j <= radial; j++) {
         const k = i * (radial + 1) + j, a = (j / radial) * Math.PI * 2;
         tmp.fromBufferAttribute(pos, k).sub(c).multiplyScalar(rf(t, a)).add(c); pos.setXYZ(k, tmp.x, tmp.y, tmp.z);
+        if (cols) cols.set(colorFn(t, a), k * 3);
       }
     }
+    if (cols) geo.setAttribute("color", new THREE.BufferAttribute(cols, 3));
     geo.computeVertexNormals();
     return geo;
   }
@@ -163,8 +347,9 @@
 
   // J-shaped stomach: fundus dome -> body (greater curvature to the left) -> antrum -> pylorus
   function stomach() {
-    const pts = [[0.74, 10.98, -0.04], [0.86, 10.7, 0.06], [0.9, 10.38, 0.2], [0.76, 10.07, 0.36], [0.46, 9.95, 0.45], [0.18, 10.0, 0.45], [-0.04, 10.1, 0.4]];
-    const r = (t) => t < 0.1 ? 0.05 + 0.22 * Math.sin((t / 0.1) * Math.PI / 2) : t < 0.55 ? 0.27 - 0.03 * (t - 0.1) / 0.45 : t < 0.9 ? 0.24 - 0.12 * sstep(0.55, 0.9, t) : 0.12 - 0.04 * sstep(0.9, 1, t);
+    const pts = [[0.7, 11.06, -0.06], [0.82, 10.8, 0.04], [0.9, 10.45, 0.18], [0.8, 10.1, 0.34], [0.5, 9.95, 0.45], [0.2, 9.98, 0.46], [-0.04, 10.1, 0.4]];
+    const r = (t) => t < 0.12 ? 0.285 * Math.sqrt(Math.max(0, 1 - Math.pow(1 - t / 0.12, 2))) // dome-shaped fundus (rises above the cardia)
+      : t < 0.55 ? 0.285 - 0.035 * (t - 0.12) / 0.43 : t < 0.88 ? 0.25 - 0.12 * sstep(0.55, 0.88, t) : 0.13 - 0.05 * sstep(0.88, 1, t); // body → antrum → pyloric canal
     // rugae-like subtle longitudinal ripples
     const body = vtube(pts, (t, a) => r(t) * (1 + 0.025 * Math.sin(a * 7)), 64, 22);
     const cardia = tube([[0.42, 10.9, -0.02], [0.52, 10.82, 0.0], [0.64, 10.74, 0.05]], 0.08, 0.1, 8, 10);
@@ -177,17 +362,26 @@
     const C = [-0.3, 10.6, 0.22];
     return deformSphere(48, 32, (d, o) => {
       const u = (d.x + 1) / 2; // 0 = right edge, 1 = left tip
-      const thick = 1 - 0.62 * Math.pow(u, 1.6);
-      let y = d.y * 0.7 * thick; if (d.y < 0) y *= 0.62; // flatter visceral surface
-      y += 0.13 * u - 0.05 * Math.max(0, d.z) * (1 - u); // left lobe higher, sharp anterior-inferior border
-      let x = d.x * 1.02;
-      let z = d.z * 0.52 * (1 - 0.38 * u);
-      const fal = g2(d.x - 0.22, 0.06) * Math.max(0, d.y) * 0.05; // falciform ligament notch
-      y -= fal; z -= fal * 0.5;
+      const thick = 1 - 0.66 * Math.pow(u, 1.4);                       // massive right lobe → thin wedge of left lobe
+      let y = d.y * 0.72 * thick; if (d.y < 0) y *= 0.5 + 0.25 * Math.max(0, -d.z); // flat visceral surface sloping up to a sharp anterior border
+      if (d.y < 0 && d.z > 0) y += 0.12 * d.z * thick;                // thin, sharp inferior (anterior) border
+      y += 0.12 * u;                                                   // left lobe sits higher
+      let x = d.x * 1.04;
+      let z = d.z * 0.6 * (1 - 0.42 * u) * (d.z < 0 ? 1.05 : 1);
+      const fal = g2(d.x - 0.22, 0.05) * Math.max(0, d.y + 0.3) * 0.08; // falciform groove separates the anatomical lobes
+      y -= fal; z -= fal * 0.6;
       o.set(C[0] + x, C[1] + y, C[2] + z);
     }, (d) => (d.x > 0.22 ? [1.12, 1.05, 1.0] : [0.92, 0.9, 0.9]));
   }
 
+  function liverWithFalciform() {
+    const C = [-0.3, 10.6, 0.22], body = liver(), pts = [];
+    for (let i = 0; i <= 14; i++) { const t = i / 14, d = V(0.22, Math.cos(t * 1.9) * 0.95, Math.sin(t * 1.9) * 0.95).normalize(); // over the dome to the anterior inferior border
+      const u = (d.x + 1) / 2, thick = 1 - 0.62 * Math.pow(u, 1.6); let y = d.y * 0.7 * thick; if (d.y < 0) y *= 0.62; y += 0.13 * u - 0.05 * Math.max(0, d.z) * (1 - u);
+      pts.push(V(C[0] + d.x * 1.02, C[1] + y + 0.012, C[2] + d.z * 0.52 * (1 - 0.38 * u) + 0.012)); }
+    const lig = tube(pts, 0.012, 0.008, 30, 6), n = lig.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([1.6, 1.5, 1.4], i * 3); lig.setAttribute("color", new THREE.BufferAttribute(a, 3));
+    return merge([body, lig]);
+  }
   // Gallbladder: pear-shaped, fundus peeking below the inferior liver border (9th costal cartilage)
   function gallbladder() {
     const pts = [[-0.44, 10.04, 0.68], [-0.42, 10.16, 0.6], [-0.38, 10.3, 0.5], [-0.33, 10.4, 0.4], [-0.26, 10.42, 0.32]];
@@ -224,12 +418,13 @@
   // Colon with haustral sacculations and three teniae coli grooves; pts passed from anatomy.js
   function colon(_s, pt) {
     const pts = pt.pts, N = 34, R = pt.rad || 0.15;
+    const band = (a) => g2(Math.sin((a - 0.3) * 1.5), 0.16); // 3 teniae coli (one every 120°)
     return vtube(pts, (t, a) => {
       const sac = 0.84 + 0.22 * Math.pow(Math.abs(Math.sin(t * N * Math.PI)), 0.6);
-      const ten = 1 - 0.14 * (g2(Math.sin((a - 0.3) * 1.5), 0.22)); // 3 grooves (sin with period 2π/1.5 → 3 per turn)
       const taper = t > 0.82 ? 1 - 0.25 * sstep(0.82, 1, t) : 1; // sigmoid/rectum narrower, fewer haustra
-      return R * taper * (t > 0.86 ? 1 : sac * ten);
-    }, 260, 18);
+      if (t > 0.86) return R * taper;
+      const b = band(a); return R * taper * (sac * (1 - b) + 0.98 * b); // haustra bulge between flat longitudinal bands
+    }, 300, 24, (t, a) => { const b = t > 0.86 ? 0 : band(a); return [1 + 0.5 * b, 1 + 0.45 * b, 1 + 0.4 * b]; });
   }
 
   // Urinary bladder: rounded pyramid, flat-ish superior surface
@@ -310,7 +505,10 @@
   }
   // Suprarenals: right = pyramid capping the pole; left = crescent along the medial upper border
   function adrenal(side) {
-    if (side === "r") { const g = new THREE.ConeGeometry(0.15, 0.24, 3, 1); g.rotateY(0.4); g.scale(1, 1, 0.6); g.translate(-0.52, 10.6, -0.48); return g; }
+    if (side === "r") return deformSphere(28, 20, (d, o) => { // rounded triangular pyramid capping the superomedial pole
+      const ang = Math.atan2(d.z, d.x), tri = 1 + 0.22 * Math.cos(3 * (ang - 0.4)), up = (d.y + 1) / 2;
+      const w = (1 - 0.75 * up) * tri; o.set(-0.52 + d.x * 0.15 * w, 10.6 + d.y * 0.13, -0.48 + d.z * 0.09 * w);
+    });
     return vtube([[0.62, 10.84, -0.5], [0.5, 10.78, -0.46], [0.42, 10.6, -0.44], [0.42, 10.42, -0.44]], (t, a) => (0.02 + 0.07 * Math.sin(t * Math.PI)) * (0.6 + 0.4 * Math.abs(Math.cos(a))), 20, 12);
   }
   // Prostate: chestnut — broad base under the bladder, apex pointing down
@@ -336,15 +534,57 @@
     });
     return merge(out);
   }
-  // Larynx: thyroid-cartilage shield with an anterior prow (laryngeal prominence)
-  function larynx() {
-    const C = [0, 14.62, 0.28];
-    return deformSphere(36, 24, (d, o) => {
-      let x = d.x * 0.2, y = d.y * 0.22, z = d.z * 0.17;
-      if (d.z > 0) { z += 0.07 * Math.max(0, d.z) * g2(d.x, 0.45) * (1 - 0.5 * Math.max(0, -d.y)); x *= 1 - 0.3 * d.z; } // V-shaped prow
-      if (d.y > 0.6) y -= 0.05 * g2(d.x, 0.15) * Math.max(0, d.z); // thyroid notch
-      o.set(C[0] + x, C[1] + y, C[2] + z);
-    });
+  /* ================= AIRWAY: trachea with C-shaped cartilage rings, carina, main bronchi ================= */
+  const CART = [0.9, 0.95, 0.97].map((v) => Math.pow(v, 2.2)), AIRW = [0.42, 0.78, 0.84].map((v) => Math.pow(v, 2.2)), TRL = [0.55, 0.62, 0.7].map((v) => Math.pow(v, 2.2));
+  const col3 = (g, c) => { const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set(c, i * 3); g.setAttribute("color", new THREE.BufferAttribute(a, 3)); return g; };
+  function cRings(curve, r, n, t0, t1, tubeR) { // C-shaped hyaline rings, open posteriorly (trachealis muscle fills the gap)
+    const out = [], P = V(0, 0, -1), arc = Math.PI * 2 * 0.76, phi0 = (arc + Math.PI * 2) / 2;
+    for (let i = 0; i < n; i++) {
+      const t = t0 + (t1 - t0) * (i / Math.max(1, n - 1)), c = curve.getPointAt(t), T = curve.getTangentAt(t).normalize();
+      const Pp = P.clone().addScaledVector(T, -P.dot(T)).normalize(), TxP = V().crossVectors(T, Pp);
+      const e1 = Pp.clone().multiplyScalar(Math.cos(phi0)).addScaledVector(TxP, -Math.sin(phi0)).normalize(), e2 = V().crossVectors(T, e1);
+      const g = new THREE.TorusGeometry(r, tubeR, lod(6, 4), lod(28, 12), arc); g.scale(1, 1, 1.6); // flattened band
+      g.applyMatrix4(new THREE.Matrix4().makeBasis(e1, e2, T)); g.translate(c.x, c.y, c.z); out.push(col3(g, CART));
+    }
+    return out;
   }
-  M.OrganGeo = { brain, cerebellum, spleen, pancreas, thyroid, adrenal, prostate, testes, ovaries, larynx, heart, coronary, lung, bronchi, stomach, liver, gallbladder, kidney, renalhilum, colon, bladder, uterus, _util: { deformSphere, tube, merge, g2 } };
+  function trachea() {
+    const C = V(0, 12.92, 0.05); // carina at ~T4/T5 (sternal angle)
+    const trC = new THREE.CatmullRomCurve3([V(0, 14.42, 0.3), V(0, 13.6, 0.2), C], false, "centripetal");
+    const rbC = new THREE.CatmullRomCurve3([C.clone().add(V(-0.02, 0.02, 0)), V(-0.18, 12.74, 0.03), V(-0.36, 12.5, 0.0)], false, "centripetal"); // RIGHT main bronchus: shorter, wider, more vertical
+    const lbC = new THREE.CatmullRomCurve3([C.clone().add(V(0.02, 0.02, 0)), V(0.26, 12.86, 0.03), V(0.56, 12.7, 0.0)], false, "centripetal"); // LEFT: longer, narrower, more horizontal
+    const T = (cv, r0, r1, segs) => { const pts = []; for (let i = 0; i <= 8; i++) pts.push(cv.getPointAt(i / 8)); return col3(ctube(pts, (t) => r0 + (r1 - r0) * t, segs, 18), AIRW); };
+    const parts = [T(trC, 0.12, 0.118, 60), T(rbC, 0.1, 0.088, 24), T(lbC, 0.085, 0.074, 30)];
+    // trachealis (posterior membranous wall) slightly darker strip
+    parts.push(col3(ctube([0, 0.25, 0.5, 0.75, 1].map((t) => trC.getPointAt(t).clone().add(V(0, 0, -0.105))), () => 0.03, 40, 8), TRL));
+    // carina ridge
+    const ridge = new THREE.SphereGeometry(1, 14, 10); ridge.scale(0.035, 0.05, 0.1); ridge.translate(C.x, C.y - 0.04, C.z); parts.push(col3(ridge, CART));
+    parts.push(...cRings(trC, 0.124, 16, 0.04, 0.95, 0.018), ...cRings(rbC, 0.103, 4, 0.25, 0.9, 0.015), ...cRings(lbC, 0.088, 6, 0.2, 0.92, 0.014));
+    return merge(parts);
+  }
+  // Larynx: thyroid cartilage (two laminae meeting in the laryngeal prominence, superior notch) above the signet-ring cricoid
+  function larynx() {
+    const TH = [0.55, 0.86, 0.8].map((v) => Math.pow(v, 2.2)), CR = [0.72, 0.92, 0.88].map((v) => Math.pow(v, 2.2));
+    // thyroid cartilage: V-shaped shield open posteriorly, extruded vertically
+    const half = 1.0, R = 0.2, pts = [];
+    for (let i = 0; i <= 24; i++) { const a = -half + (2 * half) * (i / 24); pts.push([Math.sin(a) * R, Math.cos(a) * R * 0.8 + 0.07 * Math.pow(1 - Math.abs(a) / half, 3)]); } // prow at the midline
+    const outer = pts, inner = pts.map(([x, z]) => [x * 0.86, z * 0.86 - 0.012]).reverse();
+    const sh = new THREE.Shape([...outer, ...inner].map(([x, z]) => new THREE.Vector2(x, z)));
+    const th = new THREE.ExtrudeGeometry(sh, { depth: 0.3, bevelEnabled: false, curveSegments: 4, steps: 8 });
+    th.rotateX(-Math.PI / 2); // shape XY → XZ, extrude along +y
+    const pos = th.attributes.position;
+    for (let i = 0; i < pos.count; i++) { let x = pos.getX(i), y = pos.getY(i), z = -pos.getZ(i); // flip so the prow points anterior
+      if (y > 0.22) y -= 0.07 * g2(x, 0.05); // superior thyroid notch
+      if (y < 0.06) y += 0.03 * (1 - g2(x, 0.12)) * 0; // keep inferior border straight
+      pos.setXYZ(i, x, y, z); }
+    th.computeVertexNormals(); th.translate(0, 14.5, 0.26); col3(th, TH);
+    // cricoid: complete ring, tall lamina posteriorly, narrow arch anteriorly (signet ring) at C6
+    const cr = new THREE.CylinderGeometry(0.13, 0.13, 1, 36, 4, true), cp = cr.attributes.position;
+    for (let i = 0; i < cp.count; i++) { const x = cp.getX(i), y = cp.getY(i), z = cp.getZ(i), post = Math.max(0, -z / 0.13); const h = 0.045 + 0.11 * Math.pow(post, 1.5); cp.setY(i, (y + 0.5) * h); }
+    cr.computeVertexNormals(); cr.translate(0, 14.4, 0.27); col3(cr, CR);
+    const crIn = cr.clone(); crIn.scale(0.88, 1, 0.88); crIn.translate(0, 14.4 * 0.0, 0.27 * 0.12); col3(crIn, CR);
+    return merge([th, cr]);
+  }
+
+  M.OrganGeo = { liverWithFalciform, trachea, heartPatch, aorta, pulmtrunk, svc, ivc, pulmveins, hiWall, hiChamber, hiValve, hiPap, hiSemi, brain, cerebellum, spleen, pancreas, thyroid, adrenal, prostate, testes, ovaries, larynx, heart, coronary, lung, bronchi, stomach, liver, gallbladder, kidney, renalhilum, colon, bladder, uterus, _util: { LOD, deformSphere, tube, merge, g2, heartFrame: { HC, HA, HF, HS, HR } } };
 })();
