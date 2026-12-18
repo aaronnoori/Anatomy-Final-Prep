@@ -40,7 +40,7 @@
     diaphragm: ["diaphragm"], liver: ["liver"], gallbladder: ["gallbladder", "gall bladder"], stomach: ["stomach"], spleen: ["spleen"], pancreas: ["pancreas"], duodenum: ["duodenum"],
     rkidney: ["right kidney"], lkidney: ["left kidney"], rhilum: ["right renal hilum", "right hilum", "right renal pelvis"], lhilum: ["left renal hilum", "left hilum", "left renal pelvis"],
     radrenal: ["right suprarenal", "right adrenal", "right suprarenal gland", "right adrenal gland"], ladrenal: ["left suprarenal", "left adrenal", "left suprarenal gland", "left adrenal gland"],
-    ureters: ["ureter", "ureters"], smallint: ["small intestine", "small bowel", "jejunum", "ileum", "jejunum ileum"], largeint: ["large intestine", "colon", "large bowel", "transverse colon"],
+    ureters: ["ureter", "ureters"], appendix: ["appendix", "vermiform appendix"], smallint: ["small intestine", "small bowel", "jejunum", "ileum", "jejunum ileum"], largeint: ["large intestine", "colon", "large bowel", "transverse colon"],
     bladder: ["bladder", "urinary bladder"], pubis: ["pubic symphysis", "pubis", "symphysis pubis", "pubic bone"], pelvis: ["iliac crest", "iliac crests", "ilium", "pelvis"],
     prostate: ["prostate", "prostate gland"], testes: ["testis", "testes", "testicle", "testicles"], vas: ["ductus deferens", "vas deferens", "spermatic cord", "vas"],
     uterus: ["uterus", "womb"], ovaries: ["ovary", "ovaries", "uterine tube", "uterine tubes", "fallopian tube"], ribs: ["ribs", "rib", "rib cage", "chest wall"],
@@ -63,7 +63,7 @@
   const NAME = {
     car: [["heart", "heart"], ["coronary", "heart"], ["ra_mark", "heart"], ["lv_mark", "heart"], ["aorta", "heart"], ["svc", "heart"], ["ivc", "heart"], ["pulmtrunk", "heart"], ["pulmveins", "heart"]],
     uri: [["rkidney", "rkidney"], ["lkidney", "lkidney"], ["rhilum", "rkidney"], ["ureters", "bladder"], ["bladder", "bladder"], ["ribs1112", "rkidney"], ["pubis", "bladder"]],
-    dig: [["esophagus", "esophagus"], ["liver", "liver"], ["gallbladder", "gallbladder"], ["stomach", "stomach"], ["spleen", "spleen"], ["duodenum", "duodenum"], ["smallint", "smallint"], ["largeint", "largeint"], ["trunks", "stomach"], ["pancreas", "duodenum"]],
+    dig: [["esophagus", "esophagus"], ["liver", "liver"], ["gallbladder", "gallbladder"], ["stomach", "stomach"], ["spleen", "spleen"], ["duodenum", "duodenum"], ["smallint", "smallint"], ["largeint", "largeint"], ["appendix", "largeint"], ["trunks", "stomach"], ["pancreas", "duodenum"]],
     res: [["trachea", "trachea"], ["larynx", "trachea"], ["bronchi", "rlung"], ["rlung", "rlung"], ["llung", "llung"], ["diaphragm", "diaphragm"], ["ribs", "rlung"]],
     neu: [["brain", "brain"], ["cerebellum", "brain"], ["brainstem", "brain"], ["spinalcord", "spinalcord"], ["cauda", "spinalcord"], ["vertebrae", "spinalcord"], ["hypothal", "pituitary"], ["chiasm", "pituitary"], ["pelvis", "spinalcord"]],
     end: [["pituitary", "pituitary"], ["sella", "pituitary"], ["thyroid", "thyroid"], ["parathyroids", "thyroid"], ["radrenal", "adrenals"], ["ladrenal", "adrenals"], ["pancreas", "pancreas"], ["prostate", "prostate"], ["testes", "testes"], ["vas", "testes"], ["uterus", "uterus"], ["ovaries", "uterus"]]

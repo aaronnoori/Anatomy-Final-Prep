@@ -497,9 +497,9 @@
   }
   // Spleen: "orange segment" — convex diaphragmatic surface, concave visceral surface, notched superior border
   function spleen() {
-    const C = [1.1, 10.35, -0.35], rot = -0.4;
+    const C = [1.2, 10.38, -0.26], rot = -0.4; // left upper quadrant, along ribs 9–11 at the mid-axillary line; its edge shows beside the stomach
     return deformSphere(48, 32, (d, o) => {
-      let x = d.x * 0.16, y = d.y * 0.37, z = d.z * 0.27;
+      let x = d.x * 0.19, y = d.y * 0.45, z = d.z * 0.33;
       if (d.x < 0) x *= 0.35; // concave/flat visceral (medial) side
       x -= 0.06 * (1 - d.y * d.y) * (1 - Math.abs(d.z)); // hollow hilum
       z -= 0.025 * Math.sin(d.y * 14) * Math.max(0, d.z) * Math.max(0, d.x); // notches

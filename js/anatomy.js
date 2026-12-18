@@ -113,7 +113,8 @@
     ladrenal:   { name: "Left suprarenal gland", color: "#f2b231", parts: [{ g: "adrenal", side: "l" }], org: "adrenals" },
     ureters:    { name: "Ureters", color: "#fbbf24", parts: [{ t: { pts: [[-0.45, 9.95, -0.42], [-0.4, 9.3, -0.33], [-0.35, 8.6, -0.18], [-0.2, 8.05, 0.28]], rad: 0.035 } }, { t: { pts: [[0.45, 10.2, -0.42], [0.4, 9.3, -0.33], [0.35, 8.6, -0.18], [0.2, 8.05, 0.28]], rad: 0.035 } }], org: "bladder" },
     smallint:   { name: "Small intestine (jejunum & ileum)", color: "#f472b6", parts: [{ t: { pts: smallIntPts(), rad: 0.1 } }], org: "smallint" },
-    largeint:   { name: "Large intestine (colon)", color: "#d946ef", vc: true, parts: [{ g: "colon", pts: LI_PTS, rad: 0.15 }, { e: { p: [-0.85, 8.4, 0.2], s: [0.2, 0.18, 0.2] } }, { t: { pts: [[-0.82, 8.25, 0.25], [-0.72, 8.05, 0.3], [-0.6, 8.0, 0.32]], rad: 0.03 } }], org: "largeint" },
+    largeint:   { name: "Large intestine (colon)", color: "#d946ef", vc: true, parts: [{ g: "colon", pts: LI_PTS, rad: 0.15 }, { e: { p: [-0.85, 8.4, 0.2], s: [0.2, 0.18, 0.2] } }], org: "largeint" },
+    appendix:   { name: "Appendix (vermiform): hangs from the cecum, right lower quadrant", color: "#f0abfc", parts: [{ t: { pts: [[-0.8, 8.26, 0.27], [-0.74, 8.08, 0.33], [-0.62, 7.96, 0.35], [-0.5, 7.94, 0.31]], rad: 0.038 } }, { e: { p: [-0.5, 7.94, 0.31], s: [0.04, 0.038, 0.038] } }], org: "largeint" },
     bladder:    { name: "Urinary bladder", color: "#fde047", parts: [{ g: "bladder" }], org: "bladder" },
     pubis:      { name: "Pubic symphysis", color: "#e2e8f0", bone: true, parts: [{ b: { p: [0, 7.72, 0.88], s: [0.24, 0.3, 0.12] } }] },
     pelvis:     { name: "Iliac crests (L4)", color: "#e2e8f0", bone: true, parts: [{ t: { pts: [[-0.4, 8.1, 0.75], [-1.05, 8.6, 0.55], [-1.25, 9.34, 0.0], [-0.95, 9.0, -0.55], [-0.25, 8.6, -0.65]], rad: 0.05 } }, { t: { pts: [[0.4, 8.1, 0.75], [1.05, 8.6, 0.55], [1.25, 9.34, 0.0], [0.95, 9.0, -0.55], [0.25, 8.6, -0.65]], rad: 0.05 } }] },
@@ -451,8 +452,8 @@
       clues: ["Barium: no haustra (colon has haustra)", "Blood supply: celiac + superior mesenteric", "Loops that push out of an abdominal incision = mobile, mesentery-suspended jejunum/ileum"]
     },
     largeint: {
-      name: "Large intestine (cecum → colon → rectum)", sys: "dig", focus: ["largeint"],
-      zoom: ["largeint", "smallint", "liver", "spleen", "stomach", "bladder", "trunks", "aorta"],
+      name: "Large intestine (cecum → colon → rectum)", sys: "dig", focus: ["largeint", "appendix"],
+      zoom: ["largeint", "smallint", "liver", "spleen", "stomach", "bladder", "trunks", "aorta", "appendix"],
       rel: {
         Superior: [["Transverse colon lies below the stomach (stomach bed)", ["stomach"]], ["Hepatic flexure under the liver; splenic flexure by the spleen", ["liver", "spleen"]]],
         Posterior: [["Rectum lies POSTERIOR to the urinary bladder", ["bladder"]]],
@@ -567,7 +568,7 @@
     spleen: "Spleen", pancreas: "Pancreas", duodenum: "Duodenum", rkidney: "R kidney", rhilum: "R hilum", lkidney: "L kidney", lhilum: "L hilum",
     radrenal: "R suprarenal", ladrenal: "L suprarenal", ureters: "Ureters", smallint: "Small int.", largeint: "Colon", bladder: "Bladder",
     pubis: "Pubic symphysis", pelvis: "Iliac crest", prostate: "Prostate", testes: "Testes", vas: "Ductus deferens", uterus: "Uterus",
-    ovaries: "Ovaries & tubes", ribs: "Ribs", ribs1112: "Ribs 11–12", clavicles: "Clavicles", sternum: "Sternum"
+    ovaries: "Ovaries & tubes", appendix: "Appendix", ribs: "Ribs", ribs1112: "Ribs 11–12", clavicles: "Clavicles", sternum: "Sternum"
   };
   Object.entries(SHORT).forEach(([k, v]) => { if (S[k]) S[k].short = v; });
 
@@ -613,7 +614,7 @@
     spleen: ["spleen", "stomach", "lkidney", "diaphragm", "largeint"], pancreas: ["pancreas", "duodenum", "stomach", "lkidney", "spleen"],
     duodenum: ["duodenum", "pancreas", "aorta", "ivc", "vertebrae"], rkidney: ["rkidney", "rhilum", "liver", "radrenal", "ribs1112", "duodenum", "lm_t12"],
     lkidney: ["lkidney", "lhilum", "stomach", "spleen", "pancreas", "ladrenal", "ribs1112", "lm_t12"], adrenals: ["radrenal", "ladrenal", "rkidney", "lkidney", "liver", "stomach"],
-    smallint: ["smallint", "largeint", "bladder", "trunks"], largeint: ["largeint", "smallint", "bladder", "trunks"],
+    smallint: ["smallint", "largeint", "bladder", "trunks"], largeint: ["largeint", "appendix", "smallint", "bladder", "trunks"],
     bladder: ["bladder", "pubis", "largeint", "smallint", "prostate", "uterus"], prostate: ["prostate", "bladder", "largeint", "pubis"],
     testes: ["testes", "vas", "prostate"], uterus: ["uterus", "ovaries", "bladder", "largeint"]
   };
