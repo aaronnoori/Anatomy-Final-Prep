@@ -189,11 +189,35 @@
     rr_gb:     { name: "Gallbladder fundus: 9th right costal cartilage, midclavicular line", short: "Gallbladder · 9th cartilage", color: "#a3e635", body: "ribs", lm: true, parts: [{ e: { p: gbMark, s: [0.07, 0.07, 0.035] } }] }
   });
 
+  /* ---------- brain midsagittal cutaway (shown with the brain ZOOM's "Cutaway"; left half removed, viewed from the left) ---------- */
+  const BC = [0, 16.45, 0], bx = (k) => 0.003 + k * 0.005; // layers just in front of the cut plane (x = 0)
+  const midOutline = (() => { const pts = []; for (let i = 0; i < 72; i++) { const a = (i / 72) * Math.PI * 2, dy = Math.sin(a), dz = Math.cos(a);
+    let y = dy * 0.68; if (dy < 0) y *= 0.62; y -= 0.1 * Math.exp(-((dz - 0.15) ** 2) / 0.1225) * Math.max(0, -dy);
+    const gy = (1 - 0.14 * Math.max(0, dy + 0.2)) * 0.965; pts.push([dz * gy, BC[1] + y * gy]); } return pts; })();
+  const oval = (z, y, rz, ry, n) => Array.from({ length: n || 28 }, (_, i) => { const a = (i / (n || 28)) * Math.PI * 2; return [z + Math.cos(a) * rz, y + Math.sin(a) * ry]; });
+  const CSF = "#38bdf8";
+  Object.assign(S, {
+    bc_face:  { name: "Cerebral hemisphere, medial surface (frontal · parietal · occipital lobes)", short: "Cerebrum (cut)", color: "#e9b7cc", cut: "brain", noclip: true, dbl: true, body: false, parts: [{ sag: { pts: midOutline, x: bx(0) } }] },
+    bc_cc:    { name: "Corpus callosum: connects the two hemispheres", short: "Corpus callosum", color: "#f8fafc", cut: "brain", noclip: true, body: false, parts: [{ t: { pts: [[bx(2), 16.3, 0.4], [bx(2), 16.46, 0.36], [bx(2), 16.56, 0.16], [bx(2), 16.58, -0.12], [bx(2), 16.53, -0.36], [bx(2), 16.42, -0.48]], rad: 0.045 } }] },
+    bc_genu:  { name: "Genu: anterior bend of the corpus callosum", short: "Genu", color: "#e2e8f0", cut: "brain", noclip: true, body: false, parts: [{ e: { p: [bx(3), 16.36, 0.43], s: [0.012, 0.075, 0.06] } }] },
+    bc_splen: { name: "Splenium: thick posterior end of the corpus callosum", short: "Splenium", color: "#e2e8f0", cut: "brain", noclip: true, body: false, parts: [{ e: { p: [bx(3), 16.43, -0.5], s: [0.012, 0.08, 0.075] } }] },
+    bc_latv:  { name: "Lateral ventricle (CSF; choroid plexus makes it)", short: "Lateral ventricle", color: CSF, cut: "brain", noclip: true, dbl: true, body: false, parts: [{ sag: { pts: oval(-0.04, 16.45, 0.34, 0.055), x: bx(1) } }] },
+    bc_thal:  { name: "Thalamus: main sensory relay (~80% of the diencephalon)", short: "Thalamus", color: "#c4b5fd", cut: "brain", noclip: true, dbl: true, body: false, parts: [{ sag: { pts: oval(-0.12, 16.27, 0.2, 0.1), x: bx(1) } }] },
+    bc_v3:    { name: "3rd ventricle (lateral → 3rd via the interventricular foramen)", short: "3rd ventricle", color: CSF, cut: "brain", noclip: true, dbl: true, body: false, parts: [{ sag: { pts: oval(0.12, 16.13, 0.12, 0.055), x: bx(2) } }] },
+    bc_aq:    { name: "Cerebral aqueduct: 3rd → 4th ventricle (block = hydrocephalus)", short: "Cerebral aqueduct", color: CSF, cut: "brain", noclip: true, body: false, parts: [{ t: { pts: [[bx(3), 16.08, -0.1], [bx(3), 15.93, -0.17], [bx(3), 15.78, -0.27]], rad: 0.016 } }] },
+    bc_mid:   { name: "Midbrain (cerebral peduncles, colliculi)", short: "Midbrain", color: "#a78bfa", cut: "brain", noclip: true, dbl: true, body: false, parts: [{ sag: { pts: oval(-0.12, 15.97, 0.12, 0.12), x: bx(1) } }] },
+    bc_pons:  { name: "Pons: the anterior bulge of the brainstem", short: "Pons", color: "#8b5cf6", cut: "brain", noclip: true, dbl: true, body: false, parts: [{ sag: { pts: oval(-0.1, 15.71, 0.18, 0.17), x: bx(1) } }] },
+    bc_med:   { name: "Medulla oblongata (pyramids, olives); becomes the cord at the foramen magnum", short: "Medulla", color: "#7c3aed", cut: "brain", noclip: true, dbl: true, body: false, parts: [{ sag: { pts: oval(-0.21, 15.4, 0.11, 0.18), x: bx(1) } }] },
+    bc_v4:    { name: "4th ventricle → foramina of Luschka (2) + Magendie → subarachnoid space", short: "4th ventricle", color: CSF, cut: "brain", noclip: true, dbl: true, body: false, parts: [{ sag: { pts: [[-0.27, 15.8], [-0.4, 15.62], [-0.27, 15.5], [-0.3, 15.62]], x: bx(2) } }] },
+    bc_cbl:   { name: "Cerebellum, cut: white-matter 'arbor vitae' (balance, coordination)", short: "Cerebellum (cut)", color: "#d8b4fe", cut: "brain", noclip: true, dbl: true, body: false,
+      parts: [{ sag: { pts: oval(-0.63, 15.72, 0.29, 0.24, 36), x: bx(0) } }, ...[[0.12, 0.6], [0.05, 0.75], [-0.05, 0.8], [-0.14, 0.62]].map(([dy, L]) => ({ t: { pts: [[bx(1), 15.72, -0.4], [bx(1), 15.72 + dy * 0.6, -0.4 - 0.2 * L], [bx(1), 15.72 + dy, -0.4 - 0.36 * L]], rad: 0.012 } }))] }
+  });
+
   /* Relation cards. Each rel item: [label, [structure ids to highlight]] */
   const O = {
     brain: {
       name: "Brain (cerebrum · cerebellum · brainstem)", sys: "neu", focus: ["brain", "cerebellum", "brainstem"],
-      zoom: ["brain", "cerebellum", "brainstem", "hypothal", "pituitary", "chiasm", "spinalcord", "skull"],
+      zoom: ["brain", "cerebellum", "brainstem", "hypothal", "pituitary", "chiasm", "spinalcord", "skull", "bc_face", "bc_cc", "bc_genu", "bc_splen", "bc_latv", "bc_thal", "bc_v3", "bc_aq", "bc_mid", "bc_pons", "bc_med", "bc_v4", "bc_cbl"],
       rel: {
         Superior: [["Skull and meninges (dura → arachnoid → pia)", ["skull"]]],
         Inferior: [["Brainstem: midbrain → pons → medulla, continuous with the spinal cord at the foramen magnum", ["brainstem", "spinalcord"]], ["Hypothalamus → pituitary (stalk) in the sella turcica", ["hypothal", "pituitary"]]],
@@ -576,6 +600,24 @@
     uterus: ["Uterus sits BETWEEN the bladder (front) and rectum (back)", "Site of implantation and gestation", "Suspensory ligament → lateral pelvic wall, carries ovarian vessels", "Ovarian ligament → uterus · mesovarium → broad ligament", "Follicle → estrogen (follicle-stimulating hormone, FSH) · corpus luteum → progesterone (luteinizing hormone, LH)"]
   };
 
+  // "Key" label mode: only the structures you must know for each organ view (the "All" mode still shows everything)
+  const KEYLAB = {
+    brain: ["brain", "cerebellum", "brainstem", "pituitary"], brain_cut: ["bc_cc", "bc_genu", "bc_splen", "bc_thal", "bc_latv", "bc_v3", "bc_aq", "bc_v4", "bc_mid", "bc_pons", "bc_med", "bc_cbl", "hypothal", "pituitary"],
+    pituitary: ["pituitary", "hypothal", "chiasm", "sella"], spinalcord: ["spinalcord", "cauda", "lm_fm", "lm_conus", "lm_lp", "lm_crest"],
+    thyroid: ["thyroid", "parathyroids", "trachea", "esophagus"], trachea: ["trachea", "larynx", "bronchi", "esophagus", "thyroid", "lm_t4"],
+    esophagus: ["esophagus", "trachea", "heart", "aorta", "vertebrae"],
+    heart: ["heart", "ra_mark", "lv_mark", "esophagus", "aorta", "svc", "ivc", "diaphragm", "rr_mitral"], heart_cut: ["hi_ra", "hi_rv", "hi_la", "hi_lv", "hi_tri", "hi_mit", "hi_semi", "hi_pap"],
+    rlung: ["rlung", "rr_lung", "rr_pleura", "rr_recess", "heart", "diaphragm", "liver"], llung: ["llung", "rr_lung", "rr_pleura", "rr_recess", "heart", "aorta", "diaphragm"],
+    diaphragm: ["diaphragm", "heart", "liver", "stomach", "rlung", "llung"], liver: ["liver", "diaphragm", "gallbladder", "rkidney", "ivc"],
+    gallbladder: ["gallbladder", "liver", "duodenum", "rr_gb"], stomach: ["stomach", "spleen", "lkidney", "pancreas", "largeint", "ladrenal", "diaphragm"],
+    spleen: ["spleen", "stomach", "lkidney", "diaphragm", "largeint"], pancreas: ["pancreas", "duodenum", "stomach", "lkidney", "spleen"],
+    duodenum: ["duodenum", "pancreas", "aorta", "ivc", "vertebrae"], rkidney: ["rkidney", "rhilum", "liver", "radrenal", "ribs1112", "duodenum", "lm_t12"],
+    lkidney: ["lkidney", "lhilum", "stomach", "spleen", "pancreas", "ladrenal", "ribs1112", "lm_t12"], adrenals: ["radrenal", "ladrenal", "rkidney", "lkidney", "liver", "stomach"],
+    smallint: ["smallint", "largeint", "bladder", "trunks"], largeint: ["largeint", "smallint", "bladder", "trunks"],
+    bladder: ["bladder", "pubis", "largeint", "smallint", "prostate", "uterus"], prostate: ["prostate", "bladder", "largeint", "pubis"],
+    testes: ["testes", "vas", "prostate"], uterus: ["uterus", "ovaries", "bladder", "largeint"]
+  };
+
   window.MBS = window.MBS || {};
-  Object.assign(window.MBS, { STRUCT: S, ORGANS: O, DRILL, VL, torsoR, PROFILE, TOP5 });
+  Object.assign(window.MBS, { KEYLAB, STRUCT: S, ORGANS: O, DRILL, VL, torsoR, PROFILE, TOP5 });
 })();

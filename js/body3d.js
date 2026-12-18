@@ -80,6 +80,9 @@
       else if (pt.c) { add(new THREE.ConeGeometry(pt.c.rad, pt.c.h, 14), pt.c.p, pt.c.r); }
       else if (pt.d) { add(diaphragmGeo()); }
       else if (pt.g && M.OrganGeo && M.OrganGeo[pt.g]) { const L = M.OrganGeo._util.LOD; L.k = mode === "body" ? 0.55 : 1; add(M.OrganGeo[pt.g](pt.side, pt)); L.k = 1; }
+      else if (pt.sag) { // a flat face in the midsagittal plane: pts are [z, y]; rotateY(+90°) maps shape x → world −z and faces +x
+        const sh = new THREE.Shape(pt.sag.pts.map(([z, y]) => new THREE.Vector2(-z, y))); const geo = new THREE.ShapeGeometry(sh, 24); geo.rotateY(Math.PI / 2); geo.translate(pt.sag.x, 0, 0); add(geo);
+      }
       else if (pt.band) { // a translucent ribbon between two curves (e.g. the costodiaphragmatic recess between lung and pleura edges)
         const ca = new THREE.CatmullRomCurve3(pt.band.a.map(v3)).getSpacedPoints(40), cb = new THREE.CatmullRomCurve3(pt.band.b.map(v3)).getSpacedPoints(40), pos = [], idx = [];
         ca.forEach((p, i) => { pos.push(p.x, p.y, p.z, cb[i].x, cb[i].y, cb[i].z); if (i) { const k = i * 2; idx.push(k - 2, k - 1, k, k - 1, k + 1, k); } });
@@ -247,7 +250,7 @@
     const h = document.getElementById("vp-hint"); if (h) h.textContent = on ? "Drag to rotate · scroll/pinch or +/− to zoom · click an organ" : "Drag to rotate · use +/− to zoom · click an organ";
   }
   /* ---------- app state ---------- */
-  const st = { sex: "m", blind: false, labMode: (() => { try { const v = JSON.parse(localStorage.getItem("mbs5130.zlab")); return ["tap", "all", "test"].includes(v) ? v : "tap"; } catch (e) { return "tap"; } })(), shown: null, peek: false, test: null, sel: null, lens: "All", built: false, quiz: null, score: load() };
+  const st = { sex: "m", blind: false, labMode: (() => { try { const v = JSON.parse(localStorage.getItem("mbs5130.zlab")); const v2 = localStorage.getItem("mbs5130.zlab2"); if (!v2) { localStorage.setItem("mbs5130.zlab2", "1"); return v === "all" || v === "test" ? v : "key"; } return ["key", "tap", "all", "test"].includes(v) ? v : "key"; } catch (e) { return "tap"; } })(), shown: null, peek: false, test: null, sel: null, lens: "All", built: false, quiz: null, score: load() };
   function load() { try { return JSON.parse(localStorage.getItem("mbs5130.body3d")) || { find: 0, findT: 0, rel: 0, relT: 0 }; } catch (e) { return { find: 0, findT: 0, rel: 0, relT: 0 }; } }
   function save() { try { localStorage.setItem("mbs5130.body3d", JSON.stringify(st.score)); } catch (e) {} }
   let body, zoom, bodyGroups = {}, zoomGroups = {}, skin;
@@ -350,8 +353,8 @@
       lab.textContent = d.short || d.name; lab.title = d.name; $("v-zoom-labels").appendChild(lab); g.userData.label = lab;
     });
     org.focus.forEach((id) => { const g = zoomGroups[id]; if (g) { g.userData.mat.emissiveIntensity = S[id].vcAbs ? 0.14 : S[id].glass ? 0.07 : 0.55; if (S[id].glass) { g.userData.mat.opacity = g.userData.baseOpacity = Math.max(g.userData.baseOpacity, 0.82); } } }); // a focused glass organ (lung) firms up so its fissures read
-    Object.entries(zoomGroups).forEach(([id, g]) => { if (isCutPart(id)) { setGroupVisible(g, false); g.userData.mat.clippingPlanes = cutPlane ? [cutPlane] : null; } });
-    st.cut = false; $("cut-btn").hidden = key !== "heart"; $("cut-btn").classList.remove("on"); $("cut-btn").setAttribute("aria-pressed", "false");
+    Object.entries(zoomGroups).forEach(([id, g]) => { if (isCutPart(id)) { setGroupVisible(g, false); const pl = planeFor(cutOrg(id)); g.userData.mat.clippingPlanes = pl && !S[id].noclip ? [pl] : null; } });
+    st.cut = false; $("cut-btn").hidden = !CUTS[key]; $("cut-btn").classList.remove("on"); $("cut-btn").setAttribute("aria-pressed", "false");
     const c = fbox.getCenter(new THREE.Vector3()); const fs = fbox.getSize(new THREE.Vector3());
     // surface samples (point + outward normal) per structure; label dots are re-anchored on these for each view
     const nm = new THREE.Matrix3();
@@ -410,6 +413,13 @@
   }
   let anchorT = 0;
   function camKey() { const p = zoom.camera.position, t = zoom.target; return [p.x, p.y, p.z, t.x, t.y, t.z].map((v) => v.toFixed(3)).join(","); }
+  // Key mode: the exam-relevant labels for this view (cutaway has its own list); falls back to focus + relation neighbours
+  function keySet() {
+    const K = M.KEYLAB || {}, o = O[st.sel]; if (!o) return new Set();
+    const list = (st.cut && K[st.sel + "_cut"]) || K[st.sel];
+    if (list) return new Set(list);
+    const ids = new Set(o.focus); Object.values(o.rel).forEach((l) => l.forEach(([, a]) => a.forEach((i) => ids.add(i)))); return ids;
+  }
   function placeLabels() {
     const el = $("v-zoom"), host = $("v-zoom-labels"); const w = el.clientWidth, h = el.clientHeight;
     let svg = $("v-zoom-leaders");
@@ -435,7 +445,7 @@
       const off = tmpV.z > 1 || Math.abs(tmpV.x) > 1.02 || Math.abs(tmpV.y) > 1.02;
       // which names are on screen: Tap = only the tapped one (+ the lens direction's neighbours); All = everything (lens hides the rest); Test = none until revealed
       const inLens = !!lens && lens.has(id) && !focusIds.includes(id);
-      const want = mode === "all" ? (st.peek || !lens || lens.has(id)) : mode === "test" ? (T && T.revealed && T.sid === id) || st.shown === id : id === st.shown || inLens || (st.blind && lab.classList.contains("rev") && st.quiz && st.quiz.phase === "done");
+      const want = mode === "key" ? id === st.shown || (lens ? inLens || (focusIds.includes(id) && keySet().has(id)) : keySet().has(id)) : mode === "all" ? (st.peek || !lens || lens.has(id)) : mode === "test" ? (T && T.revealed && T.sid === id) || st.shown === id : id === st.shown || inLens || (st.blind && lab.classList.contains("rev") && st.quiz && st.quiz.phase === "done");
       const vis = show && !off && !hiddenByBlind && want;
       lab.style.display = vis ? "block" : "none";
       const dim = false;
@@ -485,7 +495,7 @@
   }
   function applyLens() {
     if (st.viewSid) homeView(false);
-    const ids = st.cut ? new Set([...CUTKEEP, ...Object.keys(zoomGroups).filter(isCutPart)]) : lensIds(st.lens);
+    const ids = st.cut ? new Set([...CUTKEEP.list(), ...Object.keys(zoomGroups).filter(isCutPart)]) : lensIds(st.lens);
     Object.entries(zoomGroups).forEach(([id, g]) => {
       const m = g.userData.mat; const on = !ids || ids.has(id);
       m.opacity = on ? g.userData.baseOpacity : 0.1;
@@ -498,21 +508,33 @@
   }
 
   /* ---------- Heart cutaway (anterior wall removed → 4 chambers, valves, chordae, papillary muscles) ---------- */
-  const CUTKEEP = new Set(["heart", "coronary"]);
-  const isCutPart = (id) => !!(S[id] && S[id].cut);
-  let cutPlane = null;
+  // per-organ cutaways: heart (anterior wall removed) and brain (midsagittal: left half removed)
+  const CUTS = {
+    heart: { keep: ["heart", "coronary"], clip: ["heart", "coronary"], dbl: ["heart"] },
+    brain: { keep: ["hypothal", "pituitary", "chiasm", "spinalcord"], clip: ["brain", "cerebellum", "brainstem", "skull", "spinalcord"], dbl: ["brain", "cerebellum", "brainstem", "spinalcord"] }
+  };
+  const CUTKEEP = { has: (id) => !!(CUTS[st.sel] && CUTS[st.sel].keep.includes(id)), list: () => (CUTS[st.sel] ? CUTS[st.sel].keep : []) };
+  const cutOrg = (id) => (S[id] && S[id].cut ? (S[id].cut === true ? "heart" : S[id].cut) : null);
+  const isCutPart = (id) => !!cutOrg(id);
+  let cutPlane = null, brainPlane = null;
+  function planeFor(org) {
+    if (org === "brain") return brainPlane || (brainPlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0)); // keeps x ≤ 0 (patient's right half)
+    if (!cutPlane && M.OrganGeo) { const F = M.OrganGeo._util.heartFrame; cutPlane = new THREE.Plane(F.HF.clone().negate(), F.HF.dot(F.HC) + 0.004); }
+    return cutPlane;
+  }
   function setGroupVisible(g, on) { g.visible = on; g.traverse((o) => (o.visible = on)); }
   function setCut(on) {
-    st.cut = !!on && st.sel === "heart"; const b = $("cut-btn"); b.classList.toggle("on", st.cut); b.setAttribute("aria-pressed", st.cut);
-    if (!cutPlane && M.OrganGeo) { const F = M.OrganGeo._util.heartFrame; cutPlane = new THREE.Plane(F.HF.clone().negate(), F.HF.dot(F.HC) + 0.004); }
+    const C = CUTS[st.sel]; st.cut = !!on && !!C; const b = $("cut-btn"); b.classList.toggle("on", st.cut); b.setAttribute("aria-pressed", st.cut);
+    if (!C) return; const pl = planeFor(st.sel);
     Object.entries(zoomGroups).forEach(([id, g]) => {
       const m = g.userData.mat;
-      if (isCutPart(id)) { setGroupVisible(g, st.cut); m.clippingPlanes = S[id].noclip ? null : [cutPlane]; m.needsUpdate = true; }
-      else if (id === "heart" || id === "coronary") { m.clippingPlanes = st.cut ? [cutPlane] : null; m.side = st.cut && id === "heart" ? THREE.DoubleSide : THREE.FrontSide; m.needsUpdate = true; }
+      if (isCutPart(id)) { setGroupVisible(g, st.cut); m.clippingPlanes = S[id].noclip ? null : [pl]; m.needsUpdate = true; }
+      else if (C.clip.includes(id)) { if (g.userData.side0 == null) g.userData.side0 = m.side; m.clippingPlanes = st.cut ? [pl] : null; m.side = st.cut && C.dbl.includes(id) ? THREE.DoubleSide : g.userData.side0; m.needsUpdate = true; }
     });
     if (st.viewSid) markView(null);
     applyLens();
-    if (st.cut) { const F = M.OrganGeo._util.heartFrame; zoom.tgtGoal.copy(F.HC); zoom.snap(Math.atan2(F.HF.x, F.HF.z), Math.asin(F.HF.y), Math.min(zoom.goal.r, 3.4)); flashToast("Cutaway · anterior wall removed — tap a label for its best view", "long"); }
+    if (st.cut && st.sel === "brain") { zoom.tgtGoal.set(0, 16.12, -0.15); zoom.snap(Math.PI / 2, 0.05, Math.min(zoom.goal.r, 4.4)); flashToast("Cutaway · midsagittal section, left half removed (like the sagittal MRI). Tap a structure to name it", "long"); }
+    else if (st.cut) { const F = M.OrganGeo._util.heartFrame; zoom.tgtGoal.copy(F.HC); zoom.snap(Math.atan2(F.HF.x, F.HF.z), Math.asin(F.HF.y), Math.min(zoom.goal.r, 3.4)); flashToast("Cutaway · anterior wall removed — tap a label for its best view", "long"); }
     else if (st.zHome) { zoom.tgtGoal.copy(st.zHome.ctr); }
     st.anchorKey = null; zoom.dirty = true;
   }
@@ -619,7 +641,7 @@
       return;
     }
     const sid = st.shown;
-    if (!sid || !S[sid] || st.blind) { el.hidden = false; el.className = "zpick empty"; el.innerHTML = st.blind ? "" : `<span class="muted sm">${st.labMode === "all" ? "All labels on · tap a label for its best view" : "Tap a structure to name it · press and hold to peek at all labels"}</span>`; if (st.blind) el.hidden = true; return; }
+    if (!sid || !S[sid] || st.blind) { el.hidden = false; el.className = "zpick empty"; el.innerHTML = st.blind ? "" : `<span class="muted sm">${st.labMode === "all" ? "All labels on · tap a label for its best view" : st.labMode === "key" ? "Key labels only (the must-knows) · All shows every structure · tap any structure to name it" : "Tap a structure to name it · press and hold to peek at all labels"}</span>`; if (st.blind) el.hidden = true; return; }
     el.hidden = false; el.className = "zpick";
     el.innerHTML = `<div class="zp-q"><b>${esc(S[sid].short || S[sid].name)}</b> <span class="muted">${esc(S[sid].name)}</span>${relOf(sid).map(([d, t]) => `<div class="zp-rel">${d ? `<b>${d}:</b> ` : ""}${esc(t)}</div>`).join("")}</div><div class="row gap"><button class="btn sm ghost" data-zbest="${sid}">Best view</button><button class="btn sm ghost" data-zclear="1" aria-label="Clear">✕</button></div>`;
   }
@@ -773,7 +795,7 @@
       else if ("12345".includes(k) && k.length === 1 && st.sel) { document.querySelector(`[data-zsnap="${["ant", "post", "ll", "rl", "sup"][+k - 1]}"]`).click(); }
       else if (k === "+" || k === "=") v.zoomBy(0.8);
       else if (k === "-" || k === "_") v.zoomBy(1.25);
-      else if (k === "l" || k === "L") setLabMode({ tap: "all", all: "test", test: "tap" }[st.labMode]);
+      else if (k === "l" || k === "L") setLabMode({ key: "all", all: "tap", tap: "test", test: "key" }[st.labMode]);
       else if (k === "f" || k === "F") $("fs-btn").click();
       else if (k === "s" || k === "S") { const t = $("spin-toggle"); t.checked = !t.checked; t.dispatchEvent(new Event("change")); }
       else if (k === "Escape" && st.viewSid) homeView(true);
